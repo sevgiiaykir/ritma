@@ -5,6 +5,11 @@
   --accent: #2f6f62;
   --accent-hover: #245a4f;
   --wave: #2f6f62;
+  --surface: #ffffff;
+  --surface-alt: #f2ede4;
+  --line: #e2ddd3;
+  --bubble-in: #ffffff;
+  --bubble-out: #dff0e6;
 }
 
 *,
@@ -13,10 +18,12 @@
   box-sizing: border-box;
 }
 
-html,
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   margin: 0;
-  height: 100%;
 }
 
 body {
@@ -107,10 +114,161 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .hero__cta {
     transition: none;
   }
   .hero__cta:hover {
     transform: none;
   }
+}
+
+/* Ortak bölüm düzeni */
+
+.problem,
+.steps,
+.audience,
+.signup {
+  padding: clamp(4rem, 10vw, 7rem) 1.5rem;
+}
+
+.problem,
+.audience {
+  background: var(--surface-alt);
+}
+
+.section__inner {
+  max-width: 60rem;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.section__title {
+  margin: 0 0 2.5rem;
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 600;
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.section__lead {
+  max-width: 32rem;
+  margin: 2.5rem auto 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* Tanıdık geldi mi? */
+
+.problem__chat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 24rem;
+  margin: 0 auto;
+  padding: 1.25rem;
+  list-style: none;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--bg);
+}
+
+.problem__bubble {
+  max-width: 80%;
+  padding: 0.6rem 0.9rem;
+  border-radius: 1rem;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  box-shadow: 0 1px 0 var(--line);
+}
+
+.problem__bubble--in {
+  align-self: flex-start;
+  background: var(--bubble-in);
+  border-bottom-left-radius: 0.25rem;
+}
+
+.problem__bubble--out {
+  align-self: flex-end;
+  background: var(--bubble-out);
+  border-bottom-right-radius: 0.25rem;
+}
+
+/* Nasıl çalışır? */
+
+.steps__list,
+.audience__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps__list {
+  counter-reset: step;
+}
+
+.steps__item {
+  counter-increment: step;
+  padding: 0 0.5rem;
+}
+
+.steps__item::before {
+  content: counter(step);
+  display: block;
+  margin-bottom: 0.75rem;
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 600;
+  font-size: 2.5rem;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.steps__name,
+.audience__name {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.steps__text,
+.audience__text {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* Kimler için? */
+
+.audience__list {
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+}
+
+.audience__card {
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  text-align: left;
+}
+
+/* Alt bilgi */
+
+.footer {
+  padding: 2rem 1.5rem;
+  border-top: 1px solid var(--line);
+  text-align: center;
+}
+
+.footer__text {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
 }
