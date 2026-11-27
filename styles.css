@@ -10,6 +10,8 @@
   --line: #e2ddd3;
   --bubble-in: #ffffff;
   --bubble-out: #dff0e6;
+  --on-accent: #ffffff;
+  --danger: #a23b2a;
 }
 
 *,
@@ -91,24 +93,32 @@ body {
   color: var(--muted);
 }
 
-.hero__cta {
+.button {
   display: inline-block;
   padding: 0.95rem 1.9rem;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
+  font-family: inherit;
   font-size: 1rem;
   text-decoration: none;
+  border: 0;
+  cursor: pointer;
   transition: background-color 0.2s ease, transform 0.2s ease;
 }
 
-.hero__cta:hover {
+.button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.button:hover:not(:disabled) {
   background: var(--accent-hover);
   transform: translateY(-1px);
 }
 
-.hero__cta:focus-visible {
+.button:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
@@ -117,10 +127,10 @@ body {
   html {
     scroll-behavior: auto;
   }
-  .hero__cta {
+  .button {
     transition: none;
   }
-  .hero__cta:hover {
+  .button:hover:not(:disabled) {
     transform: none;
   }
 }
@@ -257,6 +267,71 @@ body {
   border-radius: 1rem;
   background: var(--surface);
   text-align: left;
+}
+
+/* Erken erişim */
+
+.signup__form {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 28rem;
+  margin: 2.5rem auto 0;
+  text-align: left;
+}
+
+.signup__field {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.signup__label {
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.signup__input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+.signup__input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.signup__submit {
+  justify-self: center;
+  margin-top: 0.5rem;
+}
+
+.signup__status {
+  min-height: 1.5em;
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.signup__status--error {
+  color: var(--danger);
+}
+
+.signup__success {
+  max-width: 28rem;
+  margin: 2.5rem auto 0;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.5rem;
+  line-height: 1.4;
+}
+
+.signup__success:focus {
+  outline: none;
 }
 
 /* Alt bilgi */
