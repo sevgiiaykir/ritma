@@ -8,6 +8,7 @@
   --surface: #ffffff;
   --surface-alt: #f2ede4;
   --line: #e2ddd3;
+  --input-border: #7f8a87;
   --bubble-in: #ffffff;
   --bubble-out: #dff0e6;
   --on-accent: #ffffff;
@@ -293,7 +294,7 @@ body {
   width: 100%;
   min-height: 3rem;
   padding: 0.6rem 1rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--input-border);
   border-radius: 0.75rem;
   background: var(--surface);
   color: var(--ink);
