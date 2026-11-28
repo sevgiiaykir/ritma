@@ -41,6 +41,11 @@ Kurulum veya derleme yok.
 - Sayfa mobilde de düzgün görünmeli ve klavyeyle kullanılabilmeli.
 - Kayıt sayfa içi formla alınır. Form servisi henüz seçilmedi. Seçilince `index.html` içindeki `.signup__form` öğesinin `action` değerine servisin `https://` adresi yazılır. Adres boşken form gönderilirse "Kayıt henüz açık değil" mesajı gösterilir.
 
+## Git
+
+- Kullanıcı açıkça onay vermeden hiçbir branch üzerinde commit, push, merge yapılmaz ve PR açılmaz. Onay her işlem için ayrı alınır; bir kez verilen onay sonrakileri kapsamaz.
+- Bu kural Superpowers planları ve becerileri (writing-plans, executing-plans, subagent-driven-development, finishing-a-development-branch vb.) için de geçerlidir. Planda "Commit" adımı olsa bile kullanıcıya sorulmadan commit atılmaz.
+
 ## Yasaklar
 
 - HTML, CSS ve JavaScript dışında bir şey kullanılmaz: React, Vue, Tailwind, Bootstrap, jQuery, TypeScript, Sass gibi kütüphane, çerçeve veya dil eklenmez.
