@@ -59,6 +59,10 @@ Yukarıdan aşağıya: **Hero** (`.hero`), **Tanıdık geldi mi?** (`.problem`, 
   - `web/tests/signup-form.test.html`: dosyadan açılabilir.
   - `web/tests/shared.test.html`: sunucu üzerinden açılır (`/tests/shared.test.html`).
   - `web/tests/panel.e2e.html`: sunucu açıkken uçtan uca testler. Parametreler: `suite=today,clients,calendar,booking` ve `w=` (iframe genişliği, varsayılan 1280; mobil için `w=360`). Daha uzun bir `--virtual-time-budget` (ör. 60000) gerekir. Veriler bellekte olduğu için testler demo hesabına yeni kayıt ekler.
+- **Test için ayrı sunucu:** `ASPNETCORE_ENVIRONMENT=Development dotnet run --project backend/src/Ritma.Api --no-launch-profile --urls http://localhost:5099`. 5028'deki geliştirme sunucusuyla çakışmaz; demo hesabı yalnızca Development'ta yüklenir.
+- **Git Bash'te Edge:** `"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"`. Her çalıştırmada ayrı `--user-data-dir` verilir. `--dump-dom` iframe içeriğini göstermez; başarısız testler `li.fail` satırlarında okunur.
+- **Sunucuyu durdurmak:** Önce sürecin gerçekten Ritma sunucusu olduğu doğrulanır (PID, komut satırında `Ritma.Api`, dinlediği port). Önce normal kapatma denenir (`taskkill /PID <pid>`, `/F` olmadan). Sunucu konsol uygulaması olduğu için bu reddedilirse ve kapatmak gerçekten gerekiyorsa yalnızca o PID `/F` ile kapatılır; `/T` kullanılmaz. Başka uygulamaların süreçlerine (diğer .NET, MSBuild, Visual Studio, Windows) dokunulmaz.
+- **İstek logu:** `env "Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics=Information" dotnet run …`. Adında nokta olan değişken Bash'te `VAR=x` biçimiyle verilemez.
 
 ## Kurallar
 
@@ -68,11 +72,19 @@ Yukarıdan aşağıya: **Hero** (`.hero`), **Tanıdık geldi mi?** (`.problem`, 
 - Sayfalar mobilde de düzgün görünmeli ve klavyeyle kullanılabilmeli.
 - `Ritma.Core` ASP.NET Core türü kullanmaz. Depo arayüzleri Core'da, uygulamaları Infrastructure'dadır.
 - Bir sağlayıcı yalnızca kendi verisini görebilir. Aynı saate iki randevu yazılamaz. İptal linkleri tahmin edilemez olmalıdır.
+- E2E testleri oluşturdukları veriyi `trackAppointment()` ya da `onCleanup()` ile kaydeder; her grubun sonunda geri alınır. Önceki testin ürettiği değere `needs()` ile bağlanılır.
+- DOM'da içerik değiştirmek için `web/shared/dom.js` içindeki `fill()` kullanılır; yerleşik `append()` `null` değerini "null" metni olarak yazar.
+- `web/r/` altındaki dosyalar uzantılı olur; uzantısız adlar `/r/{slug}` rotasına düşer.
 
 ## Git
 
 - Kullanıcı açıkça onay vermeden hiçbir branch üzerinde commit, push, merge yapılmaz ve PR açılmaz. Onay her işlem için ayrı alınır; bir kez verilen onay sonrakileri kapsamaz.
 - Bu kural Superpowers planları ve becerileri (writing-plans, executing-plans, subagent-driven-development, finishing-a-development-branch vb.) için de geçerlidir. Planda "Commit" adımı olsa bile kullanıcıya sorulmadan commit atılmaz.
+- `gh` kurulu değil. PR için `https://github.com/sevgiiaykir/ritma/compare/main...<dal>?quick_pull=1&title=…&body=…` adresi tarayıcıda açılır, PR'ı kullanıcı oluşturur. Bu da ayrı onayla yapılır.
+
+## Bilinen sorunlar
+
+- Dört E2E grubu başsız Edge'de birlikte çalışınca bazen bir istek "Failed to fetch" ile düşüyor. **Kök nedeni henüz bilinmiyor**; uygulama mantığından kaynaklandığına dair bulgu yok ve çözülmüş sayılmamalı. Hata kodunu (`net::ERR_…`) görmek için Edge `--enable-logging=stderr` ile çalıştırılır.
 
 ## Yasaklar
 
