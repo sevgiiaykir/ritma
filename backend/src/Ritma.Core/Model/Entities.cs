@@ -1,0 +1,43 @@
+namespace Ritma.Core.Model;
+
+public sealed class Provider
+{
+    public Guid Id { get; set; }
+    public string Email { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string PasswordHash { get; set; } = "";
+    public string Slug { get; set; } = "";
+    public int SessionLengthMinutes { get; set; } = 50;
+    public WorkingHours WorkingHours { get; set; } = WorkingHours.Default;
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public sealed class Client
+{
+    public Guid Id { get; set; }
+    public Guid ProviderId { get; set; }
+    public string FullName { get; set; } = "";
+    public string Phone { get; set; } = "";
+    public string? Email { get; set; }
+    public DateOnly? BirthDate { get; set; }
+    public Gender? Gender { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>Linkten oluşan müşteride doğum tarihi ve cinsiyet boş kalır.</summary>
+    public bool IsIncomplete => BirthDate is null || Gender is null;
+}
+
+public sealed class Appointment
+{
+    public Guid Id { get; set; }
+    public Guid ProviderId { get; set; }
+    public Guid ClientId { get; set; }
+    public DateTimeOffset Start { get; set; }
+    public DateTimeOffset End { get; set; }
+    public AppointmentStatus Status { get; set; }
+    public AppointmentSource Source { get; set; }
+    public string CancelToken { get; set; } = "";
+    public DateTimeOffset? CancelledAt { get; set; }
+    public CancelledBy? CancelledBy { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}

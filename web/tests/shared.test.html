@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Ortak JS yardımcıları testleri</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; margin: 2rem; }
+    .pass { color: #1d6b3a; }
+    .fail { color: #a23b2a; }
+  </style>
+</head>
+<body>
+  <h1>Ortak JS yardımcıları testleri</h1>
+  <p>Bu sayfa sunucu üzerinden açılmalı: <code>http://localhost:5028/tests/shared.test.html</code></p>
+  <ul id="results"></ul>
+  <p id="summary">Çalışıyor…</p>
+
+  <script type="module">
+    const results = document.getElementById("results");
+    const summary = document.getElementById("summary");
+    const tests = [];
+    const test = (name, fn) => tests.push({ name, fn });
+    const eq = (actual, expected) => {
+      const a = JSON.stringify(actual);
+      const e = JSON.stringify(expected);
+      if (a !== e) throw new Error(`beklenen ${e}, gelen ${a}`);
+    };
+
+    let dates, format;
+    try {
+      dates = await import("/shared/dates.js");
+      format = await import("/shared/format.js");
+    } catch (err) {
+      summary.textContent = "0/1 geçti";
+      const li = document.createElement("li");
+      li.className = "fail";
+      li.textContent = "✗ modüller yüklenemedi: " + err.message;
+      results.append(li);
+      throw err;
+    }
+
+    test("monthGrid Aralık 2026 Pazartesi'den başlar, 42 gün", () => {
+      const grid = dates.monthGrid(2026, 12);
+      eq(grid.length, 42);
+      eq(grid[0], "2026-11-30");
+      eq(grid[41], "2027-01-10");
+    });
+
+    test("startOfWeek Pazartesi'yi döndürür", () => {
+      eq(dates.startOfWeek("2026-12-03"), "2026-11-30");
+      eq(dates.startOfWeek("2026-11-30"), "2026-11-30");
+      eq(dates.startOfWeek("2026-12-06"), "2026-11-30");
+    });
+
+    test("addDays ay ve yıl sınırını geçer", () => {
+      eq(dates.addDays("2026-12-31", 1), "2027-01-01");
+      eq(dates.addDays("2026-12-01", -1), "2026-11-30");
+    });
+
+    test("toApiDateTime +03:00 ekler", () => {
+      eq(dates.toApiDateTime("2026-12-01", "09:05"), "2026-12-01T09:05:00+03:00");
+    });
+
+    test("todayIso İstanbul gününü verir", () => {
+      eq(dates.todayIso(new Date("2026-11-30T22:30:00Z")), "2026-12-01");
+    });
+
+    test("isoDateOf ve timeOf İstanbul saatine göre", () => {
+      eq(dates.isoDateOf("2026-11-30T21:30:00Z"), "2026-12-01");
+      eq(dates.timeOf("2026-11-30T21:30:00Z"), "00:30");
+      eq(dates.timeOf("2026-12-01T10:05:00+03:00"), "10:05");
+    });
+
+    test("formatTimeRange tarayıcı saat diliminden bağımsız", () => {
+      eq(format.formatTimeRange("2026-12-01T10:00:00+03:00", "2026-12-01T10:50:00+03:00"), "10:00–10:50");
+      eq(format.formatTimeRange("2026-12-01T07:00:00Z", "2026-12-01T07:50:00Z"), "10:00–10:50");
+    });
+
+    test("formatDayTitle Türkçe", () => {
+      eq(format.formatDayTitle("2026-12-01"), "1 Aralık 2026, Salı");
+      eq(format.formatDayTitle("2026-11-29"), "29 Kasım 2026, Pazar");
+    });
+
+    test("formatPhone okunur biçim", () => {
+      eq(format.formatPhone("+905321234567"), "0532 123 45 67");
+      eq(format.formatPhone("bilinmeyen"), "bilinmeyen");
+    });
+
+    test("statusLabel ve genderLabel Türkçe", () => {
+      eq(format.statusLabel("Scheduled"), "Planlandı");
+      eq(format.statusLabel("Attended"), "Geldi");
+      eq(format.statusLabel("NoShow"), "Gelmedi");
+      eq(format.statusLabel("Cancelled"), "İptal");
+      eq(format.genderLabel("Female"), "Kadın");
+      eq(format.genderLabel("Male"), "Erkek");
+      eq(format.genderLabel("Unspecified"), "Belirtmek istemiyorum");
+      eq(format.genderLabel(null), "—");
+    });
+
+    let passed = 0;
+    for (const { name, fn } of tests) {
+      const li = document.createElement("li");
+      try {
+        await fn();
+        passed++;
+        li.className = "pass";
+        li.textContent = "✓ " + name;
+      } catch (err) {
+        li.className = "fail";
+        li.textContent = "✗ " + name + ": " + err.message;
+      }
+      results.append(li);
+    }
+    summary.textContent = `${passed}/${tests.length} geçti`;
+  </script>
+</body>
+</html>

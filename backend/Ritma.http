@@ -1,0 +1,82 @@
+# Ritma API örnek istekleri (VS Code REST Client / Visual Studio ile çalıştırılır).
+# Sunucu: dotnet run --project backend/src/Ritma.Api
+# Geliştirme ortamında hazır hesap: demo@ritma.local / demo1234
+
+@host = http://localhost:5028
+
+### Kayıt ol (oturumu da açar)
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "ayse@ornek.tr", "password": "parola123", "displayName": "Ayşe Yılmaz" }
+
+### Giriş yap (demo hesabı)
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "demo@ritma.local", "password": "demo1234" }
+
+### Oturumdaki sağlayıcı
+GET {{host}}/api/auth/me
+
+### Ayarlar
+GET {{host}}/api/settings
+
+### Ayarları güncelle (Cumartesi açık, seans 45 dk)
+PUT {{host}}/api/settings
+Content-Type: application/json
+
+{
+  "sessionLengthMinutes": 45,
+  "workingHours": {
+    "monday": { "start": "09:00", "end": "17:00" },
+    "tuesday": { "start": "09:00", "end": "17:00" },
+    "wednesday": { "start": "09:00", "end": "17:00" },
+    "thursday": { "start": "09:00", "end": "17:00" },
+    "friday": { "start": "09:00", "end": "17:00" },
+    "saturday": { "start": "10:00", "end": "14:00" },
+    "sunday": null
+  }
+}
+
+### Müşteri ara
+GET {{host}}/api/clients?query=sule
+
+### Müşteri ekle
+# @name newClient
+POST {{host}}/api/clients
+Content-Type: application/json
+
+{ "fullName": "Selin Koç", "birthDate": "1993-06-12", "gender": "Female", "phone": "0532 555 44 33", "email": "selin@ornek.tr" }
+
+### Randevu ekle (çakışırsa 409)
+# @name newAppointment
+POST {{host}}/api/appointments
+Content-Type: application/json
+
+{ "clientId": "{{newClient.response.body.id}}", "start": "2026-12-04T11:00:00+03:00", "end": "2026-12-04T11:50:00+03:00" }
+
+### Randevuları listele
+GET {{host}}/api/appointments?from=2026-12-01&to=2026-12-07
+
+### Randevuyu iptal et
+POST {{host}}/api/appointments/{{newAppointment.response.body.id}}/status
+Content-Type: application/json
+
+{ "status": "Cancelled" }
+
+### Rezervasyon linki: sağlayıcı ve boş saatler
+GET {{host}}/api/public/providers/demo-danisman/slots
+
+### Linkten randevu al
+# @name booking
+POST {{host}}/api/public/providers/demo-danisman/bookings
+Content-Type: application/json
+
+{ "start": "2026-12-04T09:00:00+03:00", "fullName": "Kerem Aksoy", "phone": "05339998877", "email": "kerem@ornek.tr" }
+
+### Çıkış
+POST {{host}}/api/auth/logout
+Content-Type: application/json
+
+{}

@@ -1,0 +1,16 @@
+# İşletim sistemi
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editörler
+.vscode/
+.idea/
+*.swp
+
+# Claude Code yerel ayarları
+.claude/settings.local.json
+
+# Ortam ve gizli değerler
+.env
+.env.*
