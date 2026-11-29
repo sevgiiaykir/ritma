@@ -19,6 +19,14 @@ public abstract class ServiceTestBase
     protected IPasswordHasher Hasher { get; } = new PrefixHasher();
 
     protected ProviderService ProviderService => new(Providers, Hasher, Clock);
+    protected ClientService ClientService => new(Clients, Appointments, Clock);
+
+    protected async Task<Client> AddClientAsync(Guid providerId, string name = "Şule Çelik", string phone = "05321234567", string? email = null)
+    {
+        var result = await ClientService.CreateAsync(providerId, name, new DateOnly(1990, 5, 1), Gender.Female, phone, email);
+        Assert.True(result.IsSuccess, result.Error?.Title);
+        return result.Value!;
+    }
 
     protected static DateTimeOffset At(int day, int hour, int minute = 0) => new(2026, 12, day, hour, minute, 0, Tr);
 
