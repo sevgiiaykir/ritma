@@ -20,6 +20,7 @@ public abstract class ServiceTestBase
 
     protected ProviderService ProviderService => new(Providers, Hasher, Clock);
     protected ClientService ClientService => new(Clients, Appointments, Clock);
+    protected AppointmentService AppointmentService => new(Appointments, Clients, Locks, Clock);
 
     protected async Task<Client> AddClientAsync(Guid providerId, string name = "Şule Çelik", string phone = "05321234567", string? email = null)
     {
