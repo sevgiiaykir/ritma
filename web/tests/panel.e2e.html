@@ -79,6 +79,36 @@
     const tests = [];
     const test = (suite, name, fn) => tests.push({ suite, name, fn });
     const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
+    /** Önceki testin ürettiği değer yoksa anlaşılır bir mesajla durur (zincirleme TypeError yerine). */
+    const needs = (value, what) => { if (value == null) throw new Error("önceki adım başarısız: " + what); return value; };
+
+    // Temizlik: testler oluşturduklarını kaydeder; her grup bitince, testler başarısız olsa da, sondan başa çalışır.
+    // Veriler bellekte olduğu için böylece aynı sunucuda tekrar çalıştırınca da aynı boş saatler bulunur.
+    const cleanups = [];
+    const onCleanup = (what, fn) => cleanups.push({ what, fn });
+    async function runCleanups() {
+      while (cleanups.length) {
+        const { what, fn } = cleanups.pop();
+        try {
+          await fn();
+        } catch (err) {
+          const li = document.createElement("li");
+          li.className = "fail";
+          li.textContent = `⚠ temizlik başarısız (${what}): ${err.message}`;
+          results.append(li);
+        }
+      }
+    }
+    async function cancelAppointmentsOf(date, clientName) {
+      const r = await fetch(`/api/appointments?from=${date}&to=${date}`);
+      if (!r.ok) throw new Error("randevu listesi alınamadı: " + r.status);
+      for (const a of (await r.json()).filter((a) => a.clientName === clientName && a.status !== "Cancelled")) {
+        const c = await fetch(`/api/appointments/${a.id}/status`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "Cancelled" }) });
+        if (!c.ok) throw new Error("iptal edilemedi: " + c.status);
+      }
+    }
+    /** Kaydetmeden önce çağrılır; kayıt olmazsa temizlikte iptal edilecek bir şey bulunmaz. */
+    const trackAppointment = (date, clientName) => onCleanup(clientName, () => cancelAppointmentsOf(date, clientName));
 
     // Ortak: yeni müşteriyle randevu ekle (Bugün sekmesinde). Aramalar yalnızca açık kutuda yapılır.
     async function addAppointmentWithNewClient(name, start, end) {
@@ -96,6 +126,7 @@
       await waitFor(() => q(".client-picker__selected")?.textContent.includes(name), "müşteri seçildi");
       type(q("#appt-start"), start);
       type(q("#appt-end"), end);
+      trackAppointment(q("#appt-date")?.value || istanbulToday(), name);
       click(q("button[type=submit]"));
       return dlg;
     }
@@ -119,6 +150,7 @@
     });
 
     test("today", "çakışan saat uyarı verir ve kaydedilmez", async () => {
+      needs(slot && created, "ilk randevu oluşturulamadı");
       const before = $$(".agenda__item").length;
       const dlg = await addAppointmentWithNewClient(uniqueName("Çakışan"), slot.mid, slot.lateEnd);
       const msg = await waitFor(() => [...dlg.querySelectorAll("[role=alert]")].find((m) => m.textContent.includes("Bu saatte başka bir randevu var.")), "çakışma uyarısı");
@@ -130,7 +162,8 @@
     });
 
     test("today", "iptal edilen randevu soluk görünür ve saat yeniden kullanılabilir", async () => {
-      const row = $$(".agenda__item").find((b) => b.querySelector(".agenda__name").textContent === created);
+      needs(slot && created, "ilk randevu oluşturulamadı");
+      const row = needs($$(".agenda__item").find((b) => b.querySelector(".agenda__name").textContent === created), "ilk randevu listede yok");
       click(row);
       const detail = await waitFor(() => $("dialog[open]"), "ayrıntı kutusu");
       click([...detail.querySelectorAll("button")].find((b) => b.textContent === "İptal et"));
@@ -242,6 +275,7 @@
       await waitFor(() => q(".client-picker__selected"), "müşteri seçildi");
       type(q("#appt-start"), slot.start);
       type(q("#appt-end"), slot.end);
+      trackAppointment(today, name);
       click(q("button[type=submit]"));
       await waitFor(() => [...$(`.week__body[data-date="${today}"]`).querySelectorAll(".week__event")].some((e) => e.textContent.includes(name)), "blok bugünün sütununda");
     });
@@ -285,6 +319,12 @@
 
     test("booking", "Ayarlar: Cumartesi açılır ve kaydedilir, link gösterilir", async () => {
       await login();
+      // Değiştirmeden önce mevcut ayarları sakla; grup bitince aynen geri yazılır.
+      const original = await (await fetch("/api/settings")).json();
+      onCleanup("çalışma saatleri", async () => {
+        const r = await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionLengthMinutes: original.sessionLengthMinutes, workingHours: original.workingHours }) });
+        if (!r.ok) throw new Error("ayarlar geri yüklenemedi: " + r.status);
+      });
       await openPanel("#settings");
       await waitFor(() => $("#day-saturday-open"), "ayarlar formu");
       assert($("#booking-url").value.endsWith("/r/demo-danisman"), "rezervasyon linki: " + $("#booking-url").value);
@@ -308,12 +348,15 @@
     });
 
     test("booking", "linkten randevu alınır, onayda iptal linki çıkar ve panelde görünür", async () => {
-      const day = $$(".booking__day").find((b) => !b.disabled);
+      await openPage("/r/demo-danisman", ".booking__day"); // önceki testin bıraktığı sayfaya güvenme
+      const day = needs($$(".booking__day").find((b) => !b.disabled), "boş gün yok");
       click(day);
       const time = await waitFor(() => $(".booking__time"), "saat düğmeleri");
       click(time);
       await waitFor(() => $("#b-fullName"), "bilgi formu");
-      type($("#b-fullName"), uniqueName("Linkten"));
+      const fullName = uniqueName("Linkten");
+      trackAppointment(day.dataset.date, fullName);
+      type($("#b-fullName"), fullName);
       type($("#b-phone"), uniquePhone());
       type($("#b-email"), "linkten@ornek.tr");
       click(byText(".booking__form button", "Randevu al"));
@@ -327,6 +370,7 @@
     });
 
     test("booking", "iptal linkiyle iptal edilir ve saat yeniden açılır", async () => {
+      needs(booked, "linkten randevu alınamadı");
       const before = await (await fetch(`/api/public/bookings/${booked.url.split("/").pop()}`)).json();
       await openPage(booked.url, ".booking__title");
       click(await waitFor(() => byText("button", "Randevuyu iptal et"), "iptal düğmesi"));
@@ -339,28 +383,30 @@
     test("booking", "bilinmeyen link anlaşılır mesaj gösterir", async () => {
       await openPage("/r/olmayan-kisi-xyz", ".booking__title");
       assert($(".booking__title").textContent === "Bu rezervasyon linki bulunamadı.", "mesaj yanlış");
-      // Temizlik: Cumartesi'yi yeniden kapat.
-      const s = await (await fetch("/api/settings")).json();
-      s.workingHours.saturday = null;
-      await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionLengthMinutes: s.sessionLengthMinutes, workingHours: s.workingHours }) });
     });
 
     let passed = 0;
     const selected = tests.filter((t) => suites.includes(t.suite));
-    for (const { name, fn } of selected) {
-      const li = document.createElement("li");
-      // Önceki testten açık kalan modal kutu sayfayı odaklanamaz hale getirir; kapat.
-      try { [...frame.contentDocument.querySelectorAll("dialog")].forEach((d) => { d.close(); d.remove(); }); } catch {}
+    for (const suite of new Set(selected.map((t) => t.suite))) {
       try {
-        await Promise.race([fn(), sleep(15000).then(() => { throw new Error("test 15 sn içinde bitmedi"); })]);
-        passed++;
-        li.className = "pass";
-        li.textContent = "✓ " + name;
-      } catch (err) {
-        li.className = "fail";
-        li.textContent = "✗ " + name + ": " + err.message;
+        for (const { name, fn } of selected.filter((t) => t.suite === suite)) {
+          const li = document.createElement("li");
+          // Önceki testten açık kalan modal kutu sayfayı odaklanamaz hale getirir; kapat.
+          try { [...frame.contentDocument.querySelectorAll("dialog")].forEach((d) => { d.close(); d.remove(); }); } catch {}
+          try {
+            await Promise.race([fn(), sleep(15000).then(() => { throw new Error("test 15 sn içinde bitmedi"); })]);
+            passed++;
+            li.className = "pass";
+            li.textContent = "✓ " + name;
+          } catch (err) {
+            li.className = "fail";
+            li.textContent = "✗ " + name + ": " + err.message;
+          }
+          results.append(li);
+        }
+      } finally {
+        await runCleanups();
       }
-      results.append(li);
     }
     summary.textContent = `${passed}/${selected.length} geçti`;
   </script>
