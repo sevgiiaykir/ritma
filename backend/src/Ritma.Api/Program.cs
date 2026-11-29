@@ -71,6 +71,21 @@ api.MapClients();
 api.MapAppointments();
 api.MapPublic();
 
+// Bilinmeyen API yolları HTML değil JSON 404 döner.
+api.MapFallback(() => Problems.Create(StatusCodes.Status404NotFound, Error.NotFoundTitle));
+
+// Danışan sayfaları: /r/{slug} ve /r/iptal/{token} aynı HTML dosyalarını sunar; JS adresi okur.
+app.MapGet("/r/iptal/{token}", () => HtmlPage(webFiles, "r/cancel.html"));
+app.MapGet("/r/{slug}", () => HtmlPage(webFiles, "r/index.html"));
+
+if (app.Environment.IsDevelopment())
+{
+    await DemoSeeder.SeedAsync(app.Services);
+}
+
 app.Run();
+
+static IResult HtmlPage(IFileProvider files, string path) =>
+    Results.File(files.GetFileInfo(path).PhysicalPath!, "text/html; charset=utf-8");
 
 public partial class Program;
