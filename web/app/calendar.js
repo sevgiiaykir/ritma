@@ -1,6 +1,6 @@
 // Takvim sekmesi: haftalık (07:00–21:00 saat çizgileri) ve aylık görünüm.
 import { apiGet } from "/shared/api.js";
-import { h, clear } from "/shared/dom.js";
+import { h, clear, fill } from "/shared/dom.js";
 import { addDays, addMonths, isoDateOf, minutesOfDay, monthGrid, monthOf, startOfWeek, timeOf, todayIso } from "/shared/dates.js";
 import { formatDayTitle, formatShortDay, formatTimeRange, monthName, statusLabel, weekdayShort } from "/shared/format.js";
 import { openAppointmentDetail, openAppointmentForm, openDialog } from "./appointment-dialog.js";
@@ -58,7 +58,7 @@ async function draw() {
     onclick: () => { state.view = view; draw(); },
   }, label);
 
-  clear(root).append(
+  fill(root,
     h("div", { class: "panel__header calendar__toolbar" },
       h("h1", { class: "panel__title", id: "calendar-title", "aria-live": "polite" }, title(r)),
       h("div", { class: "calendar__controls" },

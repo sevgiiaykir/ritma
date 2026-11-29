@@ -77,6 +77,17 @@ public class RoutingTests : IClassFixture<RitmaFactory>
         Assert.Contains("data-page=\"cancel\"", await response.Content.ReadAsStringAsync());
     }
 
+    [Theory]
+    [InlineData("/r/booking.js", "text/javascript")]
+    [InlineData("/r/booking.css", "text/css")]
+    public async Task BookingAssets_ServedAsStaticFiles(string path, string mediaType)
+    {
+        var response = await _factory.NewClient().GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(mediaType, response.Content.Headers.ContentType?.MediaType);
+    }
+
     [Fact]
     public async Task UnknownApi_Returns404Json()
     {

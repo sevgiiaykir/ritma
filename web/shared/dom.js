@@ -33,6 +33,16 @@ export function clear(el) {
   return el;
 }
 
+/**
+ * Kabın içeriğini verilen çocuklarla değiştirir. null/undefined/false atlanır;
+ * yerleşik append() bunları "null" metnine çevirdiği için doğrudan kullanılmamalı.
+ */
+export function fill(el, ...children) {
+  el.replaceChildren();
+  append(el, children);
+  return el;
+}
+
 /** Alan hatalarını ilgili `.field` içinde gösterir; anahtar alanın `name` değeridir. */
 export function showFieldErrors(form, errors = {}) {
   form.querySelectorAll(".field__error").forEach((e) => e.remove());

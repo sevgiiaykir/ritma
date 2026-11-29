@@ -1,6 +1,6 @@
 // Müşteriler sekmesi: arama, liste, müşteri ekleme ve müşteri ayrıntısı (bilgiler + randevular).
 import { apiGet, apiPost, apiPut } from "/shared/api.js";
-import { h, clear, showFieldErrors } from "/shared/dom.js";
+import { h, clear, fill, showFieldErrors } from "/shared/dom.js";
 import { isoDateOf, todayIso } from "/shared/dates.js";
 import { formatPhone, formatShortDay, GENDER_OPTIONS } from "/shared/format.js";
 import { openDialog, errorBox, showError } from "./appointment-dialog.js";
@@ -79,7 +79,7 @@ async function showList(initialQuery = "") {
     }
   };
 
-  clear(root).append(
+  fill(root,
     h("div", { class: "panel__header" },
       h("h1", { class: "panel__title" }, "Müşteriler"),
       h("button", { class: "button", type: "button", onclick: openNewClient }, "Müşteri ekle"),
@@ -163,7 +163,7 @@ async function showDetail(id) {
     items.length ? agendaList(items, { onChange: refresh, showDate: withDate }) : h("p", { class: "muted" }, empty),
   );
 
-  clear(root).append(
+  fill(root,
     h("button", { class: "button button--ghost button--small", type: "button", onclick: () => showList() }, "← Müşteri listesi"),
     h("div", { class: "panel__header client-detail__header" },
       h("h1", { class: "panel__title" }, client.fullName),

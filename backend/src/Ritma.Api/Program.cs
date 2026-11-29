@@ -75,8 +75,9 @@ api.MapPublic();
 api.MapFallback(() => Problems.Create(StatusCodes.Status404NotFound, Error.NotFoundTitle));
 
 // Danışan sayfaları: /r/{slug} ve /r/iptal/{token} aynı HTML dosyalarını sunar; JS adresi okur.
-app.MapGet("/r/iptal/{token}", () => HtmlPage(webFiles, "r/cancel.html"));
-app.MapGet("/r/{slug}", () => HtmlPage(webFiles, "r/index.html"));
+// Kısıtlar önemli: eşleşen bir uç nokta varsa statik dosya sunulmaz; /r/booking.js gibi dosyalar slug sanılmamalı.
+app.MapGet("/r/iptal/{token:regex(^[A-Za-z0-9_-]+$)}", () => HtmlPage(webFiles, "r/cancel.html"));
+app.MapGet("/r/{slug:regex(^[a-z0-9-]+$)}", () => HtmlPage(webFiles, "r/index.html"));
 
 if (app.Environment.IsDevelopment())
 {

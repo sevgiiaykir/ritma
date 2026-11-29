@@ -1,6 +1,6 @@
 // Panel iskeleti: oturum kontrolü, sekmeler (WAI-ARIA tabs) ve adres çubuğundaki #sekme ile yönlendirme.
 import { apiPost } from "/shared/api.js";
-import { h, clear } from "/shared/dom.js";
+import { h, clear, fill } from "/shared/dom.js";
 import { loadSession, session } from "./session.js";
 
 const TABS = [
@@ -71,7 +71,7 @@ async function showTab() {
   const id = currentTab();
   const token = ++renderToken;
   markSelected(id);
-  clear(panel).append(h("p", { class: "panel__loading" }, "Yükleniyor…"));
+  fill(panel, h("p", { class: "panel__loading" }, "Yükleniyor…"));
 
   try {
     const module = await import(`./${id}.js`);
@@ -80,7 +80,7 @@ async function showTab() {
     await module.render(panel);
   } catch (err) {
     if (token !== renderToken) return;
-    clear(panel).append(h("p", { class: "message message--error", role: "alert" }, err?.title ?? "Bu bölüm yüklenemedi."));
+    fill(panel, h("p", { class: "message message--error", role: "alert" }, err?.title ?? "Bu bölüm yüklenemedi."));
   }
 }
 
@@ -99,8 +99,6 @@ async function start() {
 
 start().catch(() => {
   // api.js 401'de giriş sayfasına yönlendirir; diğer hatalarda kısa bir mesaj göster.
-  clear(panel).append(h("p", { class: "message message--error", role: "alert" }, "Panel açılamadı. Sayfayı yenileyin."));
+  fill(panel, h("p", { class: "message message--error", role: "alert" }, "Panel açılamadı. Sayfayı yenileyin."));
 });
 
-/** Sekmeler veri değiştiğinde görünen sekmeyi yeniden çizmek için çağırır. */
-export const refresh = () => showTab();

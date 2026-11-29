@@ -265,6 +265,86 @@
       }
     });
 
+    // --- Ayarlar ve rezervasyon linki ---
+    const openPage = async (path, readySelector) => {
+      frame.src = path + (path.includes("?") ? "&" : "?") + "t=" + Date.now();
+      await new Promise((r) => (frame.onload = r));
+      win().confirm = () => true;
+      await waitFor(() => $(readySelector), "sayfa hazır: " + readySelector);
+    };
+    let booked;
+    /** DOM'a yanlışlıkla eklenmiş "null"/"undefined" metin düğümü var mı? */
+    const strayNull = () => {
+      const walker = doc().createTreeWalker(doc().body, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (n.parentElement?.tagName === "SCRIPT") continue;
+        if (/^(null|undefined)$/.test(n.textContent.trim())) return true;
+      }
+      return false;
+    };
+
+    test("booking", "Ayarlar: Cumartesi açılır ve kaydedilir, link gösterilir", async () => {
+      await login();
+      await openPanel("#settings");
+      await waitFor(() => $("#day-saturday-open"), "ayarlar formu");
+      assert($("#booking-url").value.endsWith("/r/demo-danisman"), "rezervasyon linki: " + $("#booking-url").value);
+      const sat = $("#day-saturday-open");
+      if (!sat.checked) click(sat);
+      sat.dispatchEvent(new Event("change", { bubbles: true }));
+      type($("#day-saturday-start"), "10:00");
+      type($("#day-saturday-end"), "14:00");
+      click(byText(".settings button", "Ayarları kaydet"));
+      await waitFor(() => $$("[role=status]").some((s) => s.textContent === "Ayarlar kaydedildi."), "kaydedildi");
+      const el = doc().documentElement;
+      assert(el.scrollWidth <= el.clientWidth, `ayarlar taşıyor: ${el.scrollWidth} > ${el.clientWidth}`);
+    });
+
+    test("booking", "rezervasyon sayfasında Cumartesi saatleri görünür", async () => {
+      await openPage("/r/demo-danisman", ".booking__day");
+      const saturdays = $$(".booking__day").filter((b) => b.querySelector(".booking__weekday").textContent === "Cmt");
+      assert(saturdays.length >= 1, "Cumartesi yok");
+      assert(saturdays.some((b) => !b.disabled), "Cumartesi saatleri açılmadı");
+      assert(!strayNull(), "sayfada tek başına null/undefined metni var");
+    });
+
+    test("booking", "linkten randevu alınır, onayda iptal linki çıkar ve panelde görünür", async () => {
+      const day = $$(".booking__day").find((b) => !b.disabled);
+      click(day);
+      const time = await waitFor(() => $(".booking__time"), "saat düğmeleri");
+      click(time);
+      await waitFor(() => $("#b-fullName"), "bilgi formu");
+      type($("#b-fullName"), uniqueName("Linkten"));
+      type($("#b-phone"), uniquePhone());
+      type($("#b-email"), "linkten@ornek.tr");
+      click(byText(".booking__form button", "Randevu al"));
+      const link = await waitFor(() => $("#cancel-url"), "onay ekranı");
+      assert(/\/r\/iptal\/[A-Za-z0-9_-]{43}$/.test(link.value), "iptal linki: " + link.value);
+      booked = { date: day.dataset.date, url: new URL(link.value).pathname };
+      const list = await (await fetch(`/api/appointments?from=${booked.date}&to=${booked.date}`)).json();
+      assert(list.some((a) => a.source === "BookingLink" && a.status === "Scheduled"), "panel listesinde yok");
+      const el = doc().documentElement;
+      assert(el.scrollWidth <= el.clientWidth, `rezervasyon sayfası taşıyor: ${el.scrollWidth} > ${el.clientWidth}`);
+    });
+
+    test("booking", "iptal linkiyle iptal edilir ve saat yeniden açılır", async () => {
+      const before = await (await fetch(`/api/public/bookings/${booked.url.split("/").pop()}`)).json();
+      await openPage(booked.url, ".booking__title");
+      click(await waitFor(() => byText("button", "Randevuyu iptal et"), "iptal düğmesi"));
+      await waitFor(() => $$("[role=status]").some((s) => s.textContent.startsWith("Randevunuz iptal edildi.")), "iptal mesajı");
+      assert(!strayNull(), "iptal sayfasında tek başına null/undefined metni var");
+      const slots = await (await fetch("/api/public/providers/demo-danisman/slots")).json();
+      assert(slots.some((d) => d.starts.includes(before.start)), "iptal edilen saat yeniden görünmüyor");
+    });
+
+    test("booking", "bilinmeyen link anlaşılır mesaj gösterir", async () => {
+      await openPage("/r/olmayan-kisi-xyz", ".booking__title");
+      assert($(".booking__title").textContent === "Bu rezervasyon linki bulunamadı.", "mesaj yanlış");
+      // Temizlik: Cumartesi'yi yeniden kapat.
+      const s = await (await fetch("/api/settings")).json();
+      s.workingHours.saturday = null;
+      await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionLengthMinutes: s.sessionLengthMinutes, workingHours: s.workingHours }) });
+    });
+
     let passed = 0;
     const selected = tests.filter((t) => suites.includes(t.suite));
     for (const { name, fn } of selected) {
