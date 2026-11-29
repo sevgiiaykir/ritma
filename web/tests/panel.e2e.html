@@ -206,6 +206,65 @@
       assert(el.scrollWidth <= el.clientWidth, `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`);
     });
 
+    // --- Takvim ---
+    test("calendar", "haftalık görünüm 7 gün ve bugünün randevularını gösterir", async () => {
+      await login();
+      await openPanel("#calendar");
+      await waitFor(() => $$(".week__day").length === 7, "7 gün sütunu");
+      const todayCol = $(`.week__body[data-date="${istanbulToday()}"]`);
+      assert(todayCol, "bugünün sütunu yok");
+      await waitFor(() => todayCol.querySelectorAll(".week__event").length >= 3, "bugün en az 3 blok");
+    });
+
+    test("calendar", "boş alana tıklayınca o gün ve saatle form açılır, eklenen randevu doğru yere düşer", async () => {
+      const slot = await freeWindowToday();
+      const today = istanbulToday();
+      const body = $(`.week__body[data-date="${today}"]`);
+      const [hh, mm] = slot.start.split(":").map(Number);
+      const minutes = hh * 60 + mm;
+      if (minutes >= 21 * 60) throw new Error("boş pencere 21:00 sonrası; takvim aralığı dışında");
+      const rect = body.getBoundingClientRect();
+      const y = (minutes - 7 * 60) * 0.9 + 2;
+      body.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: rect.left + 5, clientY: rect.top + y }));
+      const dlg = await waitFor(() => $("dialog[open]"), "form açıldı");
+      const q = (s) => dlg.querySelector(s);
+      assert(q("#appt-date").value === today, "tarih dolu gelmedi: " + q("#appt-date").value);
+      const expected = `${pad(Math.floor(minutes / 60))}:${pad(Math.floor((minutes % 60) / 30) * 30)}`;
+      assert(q("#appt-start").value === expected, `saat ${q("#appt-start").value}, beklenen ${expected}`);
+      const name = uniqueName("Takvim");
+      click([...dlg.querySelectorAll("button")].find((b) => b.textContent === "+ Yeni müşteri"));
+      await waitFor(() => q("#nc-fullName"), "yeni müşteri formu");
+      type(q("#nc-fullName"), name);
+      type(q("#nc-birthDate"), "1990-02-02");
+      q("#nc-gender").value = "Male";
+      type(q("#nc-phone"), uniquePhone());
+      click([...dlg.querySelectorAll("button")].find((b) => b.textContent === "Müşteriyi kaydet"));
+      await waitFor(() => q(".client-picker__selected"), "müşteri seçildi");
+      type(q("#appt-start"), slot.start);
+      type(q("#appt-end"), slot.end);
+      click(q("button[type=submit]"));
+      await waitFor(() => [...$(`.week__body[data-date="${today}"]`).querySelectorAll(".week__event")].some((e) => e.textContent.includes(name)), "blok bugünün sütununda");
+    });
+
+    test("calendar", "aylık görünüm 42 gün, bugün randevu sayısıyla", async () => {
+      click(byText(".calendar__group button", "Aylık"));
+      await waitFor(() => $$(".month__day").length === 42, "42 gün");
+      const cell = $(`.month__day[data-date="${istanbulToday()}"]`);
+      assert(cell.classList.contains("month__day--today"), "bugün işaretli değil");
+      assert(/\d+ randevu/.test(cell.textContent), "bugünde randevu sayısı yok");
+      click(byText(".calendar__group button", "Haftalık"));
+      await waitFor(() => $$(".week__day").length === 7, "haftalığa dönüş");
+    });
+
+    test("calendar", "sayfa yatay taşmaz, haftalık görünüm kendi içinde kayar", async () => {
+      const el = doc().documentElement;
+      assert(el.scrollWidth <= el.clientWidth, `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`);
+      const week = $(".week");
+      if (doc().documentElement.clientWidth < 700) {
+        assert(week.scrollWidth > week.clientWidth, "dar ekranda haftalık görünüm kaymıyor");
+      }
+    });
+
     let passed = 0;
     const selected = tests.filter((t) => suites.includes(t.suite));
     for (const { name, fn } of selected) {
