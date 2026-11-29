@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kayıt ol — Ritma</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/shared/theme.css">
+  <link rel="stylesheet" href="/shared/ui.css">
+  <link rel="stylesheet" href="/app/app.css">
+</head>
+<body data-page="register">
+  <main class="auth">
+    <a class="auth__brand" href="/">Ritma</a>
+    <h1 class="auth__title">Kayıt ol</h1>
+
+    <form class="form" id="auth-form" data-mode="register" novalidate>
+      <div class="field">
+        <label class="field__label" for="displayName">Adın soyadın</label>
+        <input class="field__input" id="displayName" name="displayName" type="text" autocomplete="name" required>
+      </div>
+      <div class="field">
+        <label class="field__label" for="email">E-posta</label>
+        <input class="field__input" id="email" name="email" type="email" autocomplete="email" required>
+      </div>
+      <div class="field">
+        <label class="field__label" for="password">Parola (en az 8 karakter)</label>
+        <input class="field__input" id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+      </div>
+      <p class="message message--error" id="form-message" role="alert"></p>
+      <button class="button" type="submit">Hesap oluştur</button>
+    </form>
+
+    <p class="auth__switch">Zaten hesabın var mı? <a href="/app/login.html">Giriş yap</a></p>
+  </main>
+  <script type="module" src="/app/auth.js"></script>
+</body>
+</html>

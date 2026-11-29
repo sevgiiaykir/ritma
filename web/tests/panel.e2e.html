@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Panel uçtan uca testleri</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; margin: 1rem; background: #888; }
+    .pass { color: #0d4d22; }
+    .fail { color: #7a1d10; }
+    iframe { border: 0; background: #fff; display: block; margin-top: 1rem; }
+  </style>
+</head>
+<body>
+  <!--
+    Geliştirme sunucusu açıkken (demo hesabı gerekir) çalıştırılır:
+      http://localhost:5028/tests/panel.e2e.html?w=1280&h=900&suite=today
+    Veriler bellekte; testler demo hesabına yeni müşteri ve randevu ekler.
+  -->
+  <ul id="results"></ul>
+  <p id="summary">Çalışıyor…</p>
+  <iframe id="app"></iframe>
+
+  <script type="module">
+    const params = new URLSearchParams(location.search);
+    const frame = document.getElementById("app");
+    frame.width = params.get("w") ?? "1280";
+    frame.height = params.get("h") ?? "900";
+    const suites = (params.get("suite") ?? "today").split(",");
+    const results = document.getElementById("results");
+    const summary = document.getElementById("summary");
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const doc = () => frame.contentDocument;
+    const win = () => frame.contentWindow;
+    async function waitFor(fn, what, timeout = 5000) {
+      const end = Date.now() + timeout;
+      while (Date.now() < end) {
+        const value = (() => { try { return fn(); } catch { return null; } })();
+        if (value) return value;
+        await sleep(50);
+      }
+      throw new Error("zaman aşımı: " + what);
+    }
+    const $ = (sel) => doc().querySelector(sel);
+    const $$ = (sel) => [...doc().querySelectorAll(sel)];
+    const byText = (sel, text) => $$(sel).find((el) => el.textContent.trim() === text);
+    const click = (el) => { el.focus(); el.click(); };
+    const type = (el, value) => {
+      el.value = value;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    const openPanel = async (hash) => {
+      frame.src = "/app/" + hash;
+      await new Promise((r) => (frame.onload = r));
+      win().confirm = () => true;
+      await waitFor(() => $(".panel__title") || $(".panel__empty") || $(".calendar"), "panel açılışı");
+    };
+    const pad = (n) => String(n).padStart(2, "0");
+    const istanbulToday = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+    const uniquePhone = () => "0532" + String(Math.floor(Math.random() * 1e7)).padStart(7, "0");
+    const uniqueName = (prefix) => `${prefix} ${Math.random().toString(36).slice(2, 7)}`;
+
+    // Testler tekrar çalıştırılabilsin diye bugün 17:00–23:30 arasında boş bir 60 dakikalık pencere bulunur.
+    async function freeWindowToday() {
+      const today = istanbulToday();
+      const list = await (await fetch(`/api/appointments?from=${today}&to=${today}`)).json();
+      const busy = list.filter((a) => a.status !== "Cancelled").map((a) => [Date.parse(a.start), Date.parse(a.end)]);
+      for (let m = 17 * 60; m + 60 <= 23 * 60 + 30; m += 5) {
+        const s = Date.parse(`${today}T${pad(Math.floor(m / 60))}:${pad(m % 60)}:00+03:00`);
+        if (!busy.some(([bs, be]) => s < be && s + 3600e3 > bs)) {
+          const t = (x) => `${pad(Math.floor(x / 60))}:${pad(x % 60)}`;
+          return { start: t(m), mid: t(m + 15), end: t(m + 30), lateEnd: t(m + 45) };
+        }
+      }
+      throw new Error("bugün boş pencere kalmadı; sunucuyu yeniden başlatın");
+    }
+
+    const tests = [];
+    const test = (suite, name, fn) => tests.push({ suite, name, fn });
+    const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
+
+    // Ortak: yeni müşteriyle randevu ekle (Bugün sekmesinde). Aramalar yalnızca açık kutuda yapılır.
+    async function addAppointmentWithNewClient(name, start, end) {
+      await waitFor(() => !$("dialog"), "önceki kutu kapanmalı");
+      click(byText(".panel__header button", "Randevu ekle"));
+      const dlg = await waitFor(() => $("dialog[open]"), "iletişim kutusu");
+      const q = (sel) => dlg.querySelector(sel);
+      click([...dlg.querySelectorAll("button")].find((b) => b.textContent === "+ Yeni müşteri"));
+      await waitFor(() => q("#nc-fullName"), "yeni müşteri formu");
+      type(q("#nc-fullName"), name);
+      type(q("#nc-birthDate"), "1991-04-12");
+      q("#nc-gender").value = "Female";
+      type(q("#nc-phone"), uniquePhone());
+      click([...dlg.querySelectorAll("button")].find((b) => b.textContent === "Müşteriyi kaydet"));
+      await waitFor(() => q(".client-picker__selected")?.textContent.includes(name), "müşteri seçildi");
+      type(q("#appt-start"), start);
+      type(q("#appt-end"), end);
+      click(q("button[type=submit]"));
+      return dlg;
+    }
+
+    test("today", "demo girişi ve Bugün listesinde en az 3 randevu", async () => {
+      const r = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "demo@ritma.local", password: "demo1234" }) });
+      assert(r.ok, "giriş başarısız: " + r.status);
+      await openPanel("#today");
+      await waitFor(() => $$(".agenda__item").length >= 3, "en az 3 randevu");
+      assert($("#provider-name").textContent === "Demo Danışman", "sağlayıcı adı görünmüyor");
+    });
+
+    let created;
+    let slot;
+    test("today", "yeni müşteriyle randevu eklenince listede görünür", async () => {
+      slot = await freeWindowToday();
+      created = uniqueName("Test Kişi");
+      await addAppointmentWithNewClient(created, slot.start, slot.end);
+      await waitFor(() => !$("dialog[open]"), "iletişim kutusu kapanmalı");
+      await waitFor(() => $$(".agenda__name").some((n) => n.textContent === created), "yeni randevu listede");
+    });
+
+    test("today", "çakışan saat uyarı verir ve kaydedilmez", async () => {
+      const before = $$(".agenda__item").length;
+      const dlg = await addAppointmentWithNewClient(uniqueName("Çakışan"), slot.mid, slot.lateEnd);
+      const msg = await waitFor(() => [...dlg.querySelectorAll("[role=alert]")].find((m) => m.textContent.includes("Bu saatte başka bir randevu var.")), "çakışma uyarısı");
+      assert(msg.textContent.includes(created), "uyarıda çakışan müşteri adı yok");
+      assert(dlg.open, "iletişim kutusu açık kalmalı");
+      click([...dlg.querySelectorAll("button")].find((b) => b.textContent === "Vazgeç"));
+      await sleep(100);
+      assert($$(".agenda__item").length === before, "kayıt yapılmamalı");
+    });
+
+    test("today", "iptal edilen randevu soluk görünür ve saat yeniden kullanılabilir", async () => {
+      const row = $$(".agenda__item").find((b) => b.querySelector(".agenda__name").textContent === created);
+      click(row);
+      const detail = await waitFor(() => $("dialog[open]"), "ayrıntı kutusu");
+      click([...detail.querySelectorAll("button")].find((b) => b.textContent === "İptal et"));
+      await waitFor(() => $$(".agenda__item--Cancelled").some((b) => b.textContent.includes(created)), "iptal edilen satır");
+      const again = uniqueName("Yeniden");
+      await addAppointmentWithNewClient(again, slot.start, slot.end);
+      await waitFor(() => $$(".agenda__name").some((n) => n.textContent === again), "aynı saate yeni randevu");
+    });
+
+    test("today", "sekmeler klavyeyle gezilir", async () => {
+      const tab = $("#tab-today");
+      tab.focus();
+      tab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      await waitFor(() => win().location.hash === "#clients", "ArrowRight → Müşteriler");
+      assert(doc().activeElement.id === "tab-clients", "odak Müşteriler sekmesinde değil");
+      assert($("#tab-clients").getAttribute("aria-selected") === "true", "aria-selected güncellenmedi");
+      doc().activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+      await waitFor(() => win().location.hash === "#settings", "End → Ayarlar");
+      win().location.hash = "#today";
+      await waitFor(() => $(".agenda"), "Bugün'e dönüş");
+    });
+
+    test("today", "sayfa yatay taşmaz", async () => {
+      const el = doc().documentElement;
+      assert(el.scrollWidth <= el.clientWidth, `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`);
+    });
+
+    let passed = 0;
+    const selected = tests.filter((t) => suites.includes(t.suite));
+    for (const { name, fn } of selected) {
+      const li = document.createElement("li");
+      // Önceki testten açık kalan modal kutu sayfayı odaklanamaz hale getirir; kapat.
+      try { [...frame.contentDocument.querySelectorAll("dialog")].forEach((d) => { d.close(); d.remove(); }); } catch {}
+      try {
+        await fn();
+        passed++;
+        li.className = "pass";
+        li.textContent = "✓ " + name;
+      } catch (err) {
+        li.className = "fail";
+        li.textContent = "✗ " + name + ": " + err.message;
+      }
+      results.append(li);
+    }
+    summary.textContent = `${passed}/${selected.length} geçti`;
+  </script>
+</body>
+</html>
