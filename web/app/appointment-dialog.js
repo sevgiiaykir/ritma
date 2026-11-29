@@ -7,7 +7,7 @@ import { formatDayTitle, formatPhone, formatTimeRange, statusLabel, GENDER_OPTIO
 import { sessionLength } from "./session.js";
 
 /** Kapanınca DOM'dan silinen modal iletişim kutusu açar. */
-function openDialog(title, build) {
+export function openDialog(title, build) {
   const titleId = `dialog-title-${Math.random().toString(36).slice(2)}`;
   const dialog = h("dialog", { class: "dialog", "aria-labelledby": titleId });
   // Hemen DOM'dan sil: art arda açılan kutularda aynı id'li alanlar bir an bile iki kez bulunmasın.
@@ -26,9 +26,9 @@ function openDialog(title, build) {
   return dialog;
 }
 
-const errorBox = () => h("p", { class: "message message--error", role: "alert" });
+export const errorBox = () => h("p", { class: "message message--error", role: "alert" });
 
-function showError(box, err) {
+export function showError(box, err) {
   box.textContent = err instanceof ApiError ? err.title : "Bir sorun oldu, lütfen tekrar deneyin.";
 }
 

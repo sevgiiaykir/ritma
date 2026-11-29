@@ -51,7 +51,7 @@
       el.dispatchEvent(new Event("change", { bubbles: true }));
     };
     const openPanel = async (hash) => {
-      frame.src = "/app/" + hash;
+      frame.src = `/app/?t=${Date.now()}${hash}`; // yalnızca # değişirse sayfa yeniden yüklenmez
       await new Promise((r) => (frame.onload = r));
       win().confirm = () => true;
       await waitFor(() => $(".panel__title") || $(".panel__empty") || $(".calendar"), "panel açılışı");
@@ -158,6 +158,54 @@
       assert(el.scrollWidth <= el.clientWidth, `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`);
     });
 
+    // --- Müşteriler ---
+    const login = async () => {
+      const r = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "demo@ritma.local", password: "demo1234" }) });
+      assert(r.ok, "giriş başarısız: " + r.status);
+    };
+
+    test("clients", "Türkçe karaktersiz arama Şule Çelik'i bulur", async () => {
+      await login();
+      await openPanel("#clients");
+      await waitFor(() => $$(".client-list__item").length >= 8, "müşteri listesi");
+      type($("#client-search"), "sule");
+      await waitFor(() => {
+        const names = $$(".client-list__name").map((n) => n.textContent);
+        return names.length === 1 && names[0] === "Şule Çelik";
+      }, "tek sonuç: Şule Çelik");
+    });
+
+    test("clients", "aynı telefonla müşteri eklenince uyarı ve Müşteriyi aç bağlantısı", async () => {
+      await openPanel("#clients");
+      click(byText(".panel__header button", "Müşteri ekle"));
+      const dlg = await waitFor(() => $("dialog[open]"), "iletişim kutusu");
+      const q = (s) => dlg.querySelector(s);
+      type(q("#new-fullName"), "Kopya Kişi");
+      type(q("#new-birthDate"), "1990-01-01");
+      q("#new-gender").value = "Male";
+      type(q("#new-phone"), "0532 100 00 07");
+      click(q("button[type=submit]"));
+      const msg = await waitFor(() => [...dlg.querySelectorAll("[role=alert]")].find((m) => m.textContent.includes("Bu telefonla kayıtlı bir müşteri var.")), "çakışma mesajı");
+      click([...msg.querySelectorAll("button")].find((b) => b.textContent === "Müşteriyi aç"));
+      await waitFor(() => $(".panel__title")?.textContent === "Şule Çelik", "mevcut müşteri açıldı");
+      assert(!$("dialog"), "iletişim kutusu kapanmalı");
+    });
+
+    test("clients", "müşteri ayrıntısı randevuları gösterir ve bilgiler kaydedilir", async () => {
+      await waitFor(() => $$(".client-detail .agenda__item").length >= 1, "müşterinin randevuları");
+      const name = $("#edit-fullName");
+      type(name, "Şule Çelik");
+      click(byText(".client-detail button", "Bilgileri kaydet"));
+      await waitFor(() => $$("[role=status]").some((s) => s.textContent === "Bilgiler kaydedildi."), "kaydedildi mesajı");
+      click($(".client-detail .agenda__item"));
+      await waitFor(() => $("dialog[open] .detail-list"), "randevu ayrıntısı açılır");
+    });
+
+    test("clients", "sayfa yatay taşmaz", async () => {
+      const el = doc().documentElement;
+      assert(el.scrollWidth <= el.clientWidth, `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`);
+    });
+
     let passed = 0;
     const selected = tests.filter((t) => suites.includes(t.suite));
     for (const { name, fn } of selected) {
@@ -165,7 +213,7 @@
       // Önceki testten açık kalan modal kutu sayfayı odaklanamaz hale getirir; kapat.
       try { [...frame.contentDocument.querySelectorAll("dialog")].forEach((d) => { d.close(); d.remove(); }); } catch {}
       try {
-        await fn();
+        await Promise.race([fn(), sleep(15000).then(() => { throw new Error("test 15 sn içinde bitmedi"); })]);
         passed++;
         li.className = "pass";
         li.textContent = "✓ " + name;
