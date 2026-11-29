@@ -66,6 +66,8 @@ app.UseRateLimiter();
 
 var api = app.MapGroup("/api");
 api.MapAuth();
+api.MapSettings();
+api.MapClients();
 
 app.Run();
 
