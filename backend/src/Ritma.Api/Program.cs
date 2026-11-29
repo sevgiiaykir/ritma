@@ -68,6 +68,7 @@ var api = app.MapGroup("/api");
 api.MapAuth();
 api.MapSettings();
 api.MapClients();
+api.MapAppointments();
 
 app.Run();
 

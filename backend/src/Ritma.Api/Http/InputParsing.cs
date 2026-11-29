@@ -57,8 +57,7 @@ public sealed class InputParsing
 
     public DateTimeOffset DateTime(string field, string? value)
     {
-        if (!string.IsNullOrWhiteSpace(value)
-            && value.Length > 19
+        if (HasExplicitOffset(value)
             && DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var result))
         {
             return result;
@@ -66,6 +65,34 @@ public sealed class InputParsing
 
         Add(field, "Tarih ve saat ofsetli ISO 8601 biçiminde olmalı (ör. 2026-12-01T10:00:00+03:00).");
         return default;
+    }
+
+    /// <summary>Ofsetsiz saat ("2026-12-01T10:00:00") belirsiz olduğu için kabul edilmez.</summary>
+    private static bool HasExplicitOffset(string? value)
+    {
+        var t = value?.IndexOf('T') ?? -1;
+        if (t < 0)
+        {
+            return false;
+        }
+
+        var time = value![(t + 1)..];
+        return time.EndsWith('Z') || time.Contains('+') || time.Contains('-');
+    }
+
+    public TEnum? OptionalEnum<TEnum>(string field, string? value, string message)
+        where TEnum : struct, Enum
+    {
+        if (!string.IsNullOrWhiteSpace(value)
+            && Enum.TryParse<TEnum>(value, ignoreCase: true, out var parsed)
+            && Enum.IsDefined(parsed)
+            && !int.TryParse(value, out _))
+        {
+            return parsed;
+        }
+
+        Add(field, message);
+        return null;
     }
 
     public Gender? OptionalGender(string field, string? value)
