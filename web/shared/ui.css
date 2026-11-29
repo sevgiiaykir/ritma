@@ -1,0 +1,218 @@
+/* Panel ve rezervasyon sayfalarının ortak bileşenleri. Renkler theme.css değişkenlerinden gelir. */
+
+:root {
+  --status-scheduled: #7cc4ad;
+  --status-attended: #9fd28a;
+  --status-noshow: #f0c48f;
+  --status-cancelled: #8a9893;
+  --overlay: rgba(6, 12, 10, 0.72);
+}
+
+body {
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: var(--accent);
+}
+
+a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Butonlar */
+
+.button--small {
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+}
+
+.button--ghost {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--input-border);
+}
+
+.button--ghost:hover:not(:disabled) {
+  background: var(--surface);
+}
+
+.button--danger {
+  background: var(--danger);
+  color: var(--on-accent);
+}
+
+.button--danger:hover:not(:disabled) {
+  background: var(--danger);
+  filter: brightness(1.08);
+}
+
+/* Form alanları */
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.field__label {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.field__input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--input-border);
+  border-radius: 0.65rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.field__input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.field__error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--danger);
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+}
+
+.form__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: 0.75rem;
+}
+
+.form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}
+
+.message {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.65rem;
+  background: var(--surface);
+  border-left: 3px solid var(--accent);
+}
+
+.message--error {
+  border-left-color: var(--danger);
+  color: var(--danger);
+}
+
+.message:empty {
+  display: none;
+}
+
+/* Durum etiketi */
+
+.status {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--status-scheduled);
+}
+
+.status--Attended {
+  background: var(--status-attended);
+}
+
+.status--NoShow {
+  background: var(--status-noshow);
+}
+
+.status--Cancelled {
+  background: var(--status-cancelled);
+}
+
+/* İletişim kutusu */
+
+.dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: var(--overlay);
+}
+
+.dialog__title {
+  margin: 0 0 1rem;
+  font-size: 1.4rem;
+}
+
+.dialog__close {
+  float: right;
+}
+
+/* Sekmeler */
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs__tab {
+  padding: 0.75rem 1rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tabs__tab[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+.tabs__tab:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
