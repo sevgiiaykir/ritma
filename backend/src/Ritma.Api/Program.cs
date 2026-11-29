@@ -69,6 +69,7 @@ api.MapAuth();
 api.MapSettings();
 api.MapClients();
 api.MapAppointments();
+api.MapPublic();
 
 app.Run();
 
