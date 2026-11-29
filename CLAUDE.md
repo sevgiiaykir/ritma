@@ -4,42 +4,70 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Proje Özeti
 
-Ritma; danışman, koç, eğitmen, diyetisyen gibi serbest çalışan hizmet sağlayıcılar için bir randevu ve müşteri takip sistemi olacak. Ürünün kendisi henüz yok. Şu an projede sadece tanıtım sayfası (landing page) var. Amacı fikri göstermek ve erken erişim kayıtlarıyla ilgi ölçmek. Sayfa yukarıdan aşağıya şu bölümlerden oluşuyor:
+Ritma; danışman, koç, eğitmen, diyetisyen gibi serbest çalışan hizmet sağlayıcılar için bir randevu ve müşteri takip sistemi. Projede üç parça var:
 
-- **Hero** (`.hero`): hedef kitle satırı, "Ritma" başlığı, slogan, "Erken erişim için kaydol" butonu.
-- **Tanıdık geldi mi?** (`.problem`): mesajlaşma baloncuklarıyla sorun (randevu pazarlığı, iptaller, unutulan seanslar). Baloncuklar gerçek bir uygulamayı taklit etmez; logo veya marka kullanılmaz.
-- **Nasıl çalışır?** (`.steps`): üç adım.
-- **Kimler için?** (`.audience`): dört meslek kartı.
-- **Erken erişim** (`.signup`, `id="erken-erisim"`): kayıt formu (e-posta zorunlu; meslek ve randevuları şu an nasıl yönettiği seçmeli).
-- **Alt bilgi** (`.footer`).
+- **Backend API** (`backend/`): sağlayıcı kaydı ve girişi, müşteriler, randevular, çalışma saatleri ve danışanın linkten randevu alıp iptal etmesi. Veriler şimdilik bellekte durur; sunucu yeniden başlayınca silinir.
+- **Web** (`web/`):
+  - Tanıtım sayfası (`/`).
+  - Sağlayıcı paneli (`/app/`): **Bugün**, **Müşteriler**, **Takvim** (haftalık ve aylık), **Ayarlar** sekmeleri.
+  - Danışan sayfaları: rezervasyon (`/r/{slug}`) ve iptal (`/r/iptal/{token}`).
+- **Mobil** (`mobile/`): ileride yapılacak, henüz yok. API bu yüzden istemciden bağımsız tasarlanır.
 
-Kullanıcıyla Türkçe konuşulur. Sitedeki tüm yazılar da Türkçedir. Sayfaya henüz verilemeyecek sözler (ücretsiz kullanım, tarih vb.) yazılmaz.
+Kullanıcıyla Türkçe konuşulur. Kullanıcının gördüğü bütün metinler (API hata mesajları dahil) Türkçedir. Tanıtım sayfasına henüz verilemeyecek sözler (ücretsiz kullanım, tarih vb.) yazılmaz.
+
+Tasarım belgeleri ve uygulama planları `docs/superpowers/` altındadır.
+
+## Depo yapısı
+
+```
+backend/
+  Ritma.sln
+  Ritma.http                  API'yi elle denemek için örnek istekler
+  src/Ritma.Core/             modeller ve iş kuralları; ASP.NET Core türü kullanmaz
+  src/Ritma.Infrastructure/   bellek içi depolar, demo verisi
+  src/Ritma.Api/              Minimal API uç noktaları, giriş, web/ klasörünün statik sunumu
+  tests/Ritma.Core.Tests/
+  tests/Ritma.Api.Tests/
+web/
+  index.html, styles.css, signup-form.js   tanıtım sayfası
+  shared/                     ortak tema (theme.css, :root renkleri), ui.css ve JS yardımcıları (api, dates, dom, format)
+  app/                        sağlayıcı paneli (ES modülleri)
+  r/                          danışanın rezervasyon ve iptal sayfaları (ES modülleri)
+  tests/                      tarayıcıda açılan test sayfaları
+docs/superpowers/             tasarım belgeleri ve planlar
+```
+
+### Tanıtım sayfası (`web/index.html`)
+
+Yukarıdan aşağıya: **Hero** (`.hero`), **Tanıdık geldi mi?** (`.problem`, mesajlaşma baloncukları; gerçek bir uygulamayı taklit etmez, logo veya marka kullanılmaz), **Nasıl çalışır?** (`.steps`), **Kimler için?** (`.audience`), **Erken erişim** (`.signup`, `id="erken-erisim"`), **Alt bilgi** (`.footer`).
+
+- `signup-form.js` klasik script olarak kalır (ES modülü değil), böylece sayfa diskten açıldığında da çalışır. Formu sayfadan ayrılmadan gönderir. Sonucu formun altında (`.signup__status`) ya da form yerine teşekkür mesajıyla gösterir. Fonksiyonlarını test için `window.RitmaSignup` altında açar.
+- Erken erişim formu backend'e bağlı değildir. Form servisi seçilince `.signup__form` öğesinin `action` değerine servisin `https://` adresi yazılır. Adres boşken form gönderilirse "Kayıt henüz açık değil" mesajı gösterilir.
 
 ## Teknoloji
 
-- **HTML, CSS ve JavaScript.** Başka hiçbir dil ya da araç yok.
-- Yazı tipleri Google Fonts'tan geliyor: başlıklarda Fraunces, metinlerde Inter.
-- Dosyalar:
-  - `index.html`: sayfanın içeriği.
-  - `styles.css`: tüm stiller. Renkler en üstteki `:root` bölümünde tanımlı; renk değiştirmek gerekirse oradan değiştirilir. Butonlar ortak `.button` sınıfını kullanır.
-  - `signup-form.js`: erken erişim formunu sayfadan ayrılmadan gönderir, sonucu formun altında (`.signup__status`) ya da form yerine teşekkür mesajıyla gösterir. Fonksiyonlarını test için `window.RitmaSignup` altında açar.
-  - `tests/signup-form.test.html`: `signup-form.js` testleri.
-  - `docs/superpowers/`: tasarım belgesi ve uygulama planı.
+- **Backend:** C# / .NET 10, ASP.NET Core Minimal API. NuGet'ten yalnızca şu test paketleri alınır: `xunit`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `Microsoft.AspNetCore.Mvc.Testing`. Uygulama kodunda dış paket kullanılmaz. Parola karması, çerezle giriş ve istek sınırlama ASP.NET Core'un kendi parçalarından gelir.
+- **Web:** yalnızca HTML, CSS ve JavaScript. Panel ve danışan sayfalarında ES modülleri (`<script type="module">`) kullanılır, çünkü bu sayfalar sunucu üzerinden açılır.
+- Yazı tipleri Google Fonts'tan gelir: başlıklarda Fraunces, metinlerde Inter.
 
 ## Komutlar
 
-Kurulum veya derleme yok.
-
-- Sayfayı görmek için `index.html` tarayıcıda açılır.
-- Testler için `tests/signup-form.test.html` tarayıcıda açılır; en altta "N/N geçti" yazar. Başsız çalıştırmak için: `msedge --headless=new --disable-gpu --virtual-time-budget=5000 --dump-dom <dosya yolu>` ve çıktıda `id="summary"` aranır.
+- **Sunucu:** `dotnet run --project backend/src/Ritma.Api`. Adres: `http://localhost:5028`. Tek sunucu hem API'yi (`/api/...`) hem `web/` klasörünü sunar. `web/` yolu `Web:RootPath` ayarından okunur.
+- **Demo hesabı** (yalnızca Development ortamında yüklenir): `demo@ritma.local` / `demo1234`. Rezervasyon linki: `/r/demo-danisman`.
+- **Backend testleri:** `dotnet test backend/Ritma.sln`.
+- **Web testleri:** test sayfaları tarayıcıda açılır, en altta "N/N geçti" yazar. Başsız çalıştırmak için: `msedge --headless=new --disable-gpu --virtual-time-budget=5000 --dump-dom <adres>` ve çıktıda `id="summary"` aranır.
+  - `web/tests/signup-form.test.html`: dosyadan açılabilir.
+  - `web/tests/shared.test.html`: sunucu üzerinden açılır (`/tests/shared.test.html`).
+  - `web/tests/panel.e2e.html`: sunucu açıkken uçtan uca testler. Parametreler: `suite=today,clients,calendar,booking` ve `w=` (iframe genişliği, varsayılan 1280; mobil için `w=360`). Daha uzun bir `--virtual-time-budget` (ör. 60000) gerekir. Veriler bellekte olduğu için testler demo hesabına yeni kayıt ekler.
 
 ## Kurallar
 
-- **Dosya ve klasör adları İngilizce olur** (ör. `signup-form.js`, `images/`). Sitedeki yazılar ise Türkçe kalır.
-- CSS sınıf adları mevcut düzene uyar: `bolum__parca` biçiminde, İngilizce (ör. `hero__title`, `signup__form`).
-- Yeni renkler doğrudan yazılmaz; `:root` içine değişken olarak eklenir.
-- Sayfa mobilde de düzgün görünmeli ve klavyeyle kullanılabilmeli.
-- Kayıt sayfa içi formla alınır. Form servisi henüz seçilmedi. Seçilince `index.html` içindeki `.signup__form` öğesinin `action` değerine servisin `https://` adresi yazılır. Adres boşken form gönderilirse "Kayıt henüz açık değil" mesajı gösterilir.
+- **Dosya, klasör, sınıf ve uç nokta adları İngilizce olur** (ör. `signup-form.js`, `images/`). Kullanıcının gördüğü yazılar Türkçe kalır.
+- CSS sınıf adları mevcut düzene uyar: `bolum__parca` biçiminde, İngilizce (ör. `hero__title`, `booking__day`).
+- Yeni renkler doğrudan yazılmaz; `web/shared/theme.css` içindeki `:root` bölümüne değişken olarak eklenir. Butonlar ortak `.button` sınıfını kullanır.
+- Sayfalar mobilde de düzgün görünmeli ve klavyeyle kullanılabilmeli.
+- `Ritma.Core` ASP.NET Core türü kullanmaz. Depo arayüzleri Core'da, uygulamaları Infrastructure'dadır.
+- Bir sağlayıcı yalnızca kendi verisini görebilir. Aynı saate iki randevu yazılamaz. İptal linkleri tahmin edilemez olmalıdır.
 
 ## Git
 
@@ -48,6 +76,7 @@ Kurulum veya derleme yok.
 
 ## Yasaklar
 
-- HTML, CSS ve JavaScript dışında bir şey kullanılmaz: React, Vue, Tailwind, Bootstrap, jQuery, TypeScript, Sass gibi kütüphane, çerçeve veya dil eklenmez.
+- Web tarafında HTML, CSS ve JavaScript dışında bir şey kullanılmaz: React, Vue, Tailwind, Bootstrap, jQuery, TypeScript, Sass gibi kütüphane, çerçeve veya dil eklenmez.
 - npm, `package.json`, derleme araçları (Vite, Webpack vb.) eklenmez.
+- Backend'de yukarıda listelenen test paketleri dışında NuGet paketi eklenmez.
 - Türkçe dosya adı kullanılmaz.
