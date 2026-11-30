@@ -49,8 +49,12 @@ builder.Services
     });
 builder.Services.AddAuthorization();
 builder.Services.AddRitmaRateLimits(builder.Configuration);
+builder.Services.AddRitmaForwardedHeaders(builder.Configuration);
 
 var app = builder.Build();
+
+// İstek sınırı ve giriş çerezi gerçek IP ve HTTPS bilgisini kullansın diye ilk sırada çalışır.
+app.UseForwardedHeaders();
 
 // web/ klasörü (tanıtım sayfası, panel, rezervasyon sayfaları) statik olarak sunulur.
 var webRoot = Path.GetFullPath(Path.Combine(
