@@ -1,0 +1,29 @@
+/* panel.e2e.html stilleri. Bu klasör yayınlanmaz. */
+
+:root {
+  --test-bg: #888;
+  --test-pass: #0d4d22;
+  --test-fail: #7a1d10;
+  --test-frame-bg: #fff;
+}
+
+body {
+  font: 14px/1.5 system-ui, sans-serif;
+  margin: 1rem;
+  background: var(--test-bg);
+}
+
+.pass {
+  color: var(--test-pass);
+}
+
+.fail {
+  color: var(--test-fail);
+}
+
+iframe {
+  border: 0;
+  background: var(--test-frame-bg);
+  display: block;
+  margin-top: 1rem;
+}

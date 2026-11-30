@@ -16,7 +16,7 @@ public class StaticFilesTests : IClassFixture<RitmaFactory>
         Assert.Equal(System.Net.HttpStatusCode.OK, page.StatusCode);
         Assert.Contains("<h1 class=\"hero__title\">Ritma</h1>", html);
 
-        var theme = await client.GetAsync("/shared/theme.css");
+        var theme = await client.GetAsync("/css/theme.css");
         Assert.Equal(System.Net.HttpStatusCode.OK, theme.StatusCode);
     }
 }
