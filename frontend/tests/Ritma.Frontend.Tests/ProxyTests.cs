@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Logging.Abstractions;
 using Ritma.Frontend.Proxy;
 
 namespace Ritma.Frontend.Tests;
@@ -304,7 +305,10 @@ public class ProxyTests
     }
 
     private static ApiProxy NewProxy(HttpMessageHandler handler) =>
-        new(new HttpClient(handler), new ApiProxyOptions(new Uri("http://api.test"), TimeSpan.FromSeconds(30)));
+        new(
+            new HttpClient(handler),
+            new ApiProxyOptions(new Uri("http://api.test"), TimeSpan.FromSeconds(30)),
+            NullLogger<ApiProxy>.Instance);
 
     private static DefaultHttpContext NewContext(string rawTarget)
     {
