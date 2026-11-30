@@ -1,0 +1,23 @@
+/* shared.test.html ve signup-form.test.html stilleri. Bu klasör yayınlanmaz. */
+
+:root {
+  --test-pass: #1d6b3a;
+  --test-fail: #a23b2a;
+}
+
+body {
+  font: 15px/1.5 system-ui, sans-serif;
+  margin: 2rem;
+}
+
+.pass {
+  color: var(--test-pass);
+}
+
+.fail {
+  color: var(--test-fail);
+}
+
+#fixtures {
+  display: none;
+}
