@@ -9,7 +9,7 @@ public sealed record ApiProxyOptions(Uri BaseUrl, TimeSpan HeaderTimeout);
 /// /api isteklerini Ritma.Api'ye iletir. Hedef sunucu her zaman ayardan gelir;
 /// iki yönde de yalnızca izin verilen başlıklar aktarılır.
 /// </summary>
-public sealed class ApiProxy(HttpClient client, ApiProxyOptions options)
+public sealed class ApiProxy(HttpClient client, ApiProxyOptions options, ILogger<ApiProxy> logger)
 {
     private static readonly string[] RequestHeaders = ["Accept", "Cookie"];
 
@@ -46,16 +46,61 @@ public sealed class ApiProxy(HttpClient client, ApiProxyOptions options)
             return;
         }
 
-        using var request = CreateRequest(context, uri);
-        using var response = await client.SendAsync(
-            request, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted);
-
-        CopyHeaders(response, context.Response);
-        if (HasBody(context.Request, response))
+        using var headerTimeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+        headerTimeout.CancelAfter(options.HeaderTimeout);
+        try
         {
-            await response.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
+            using var request = CreateRequest(context, uri);
+            using var response = await client.SendAsync(
+                request, HttpCompletionOption.ResponseHeadersRead, headerTimeout.Token);
+
+            // Süre yalnızca başlıklar içindir; yavaş gelen gövde yarıda kesilmez.
+            headerTimeout.CancelAfter(Timeout.InfiniteTimeSpan);
+
+            CopyHeaders(response, context.Response);
+            if (HasBody(context.Request, response))
+            {
+                await response.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
+            }
+        }
+        catch (Exception e) when (e is OperationCanceledException or HttpRequestException or IOException)
+        {
+            await HandleErrorAsync(context, e);
         }
     }
+
+    private async Task HandleErrorAsync(HttpContext context, Exception error)
+    {
+        // İstemci vazgeçtiyse yanıtı bekleyen kimse yoktur.
+        if (context.RequestAborted.IsCancellationRequested)
+        {
+            return;
+        }
+
+        // Hata nesnesi ve iletisi loglanmaz: adres, arama metni ya da iptal anahtarı içerebilir.
+        logger.LogError(
+            "{Method} isteği API'ye iletilemedi: {ErrorType}", LogMethod(context.Request.Method), error.GetType().Name);
+
+        if (context.Response.HasStarted)
+        {
+            // Başlamış yanıta JSON eklenmez; bağlantı kesilince istemci yanıtın eksik olduğunu anlar.
+            context.Abort();
+            return;
+        }
+
+        // API'den aktarılan başlıklar (ör. Set-Cookie) hata yanıtında kalmamalı.
+        context.Response.Clear();
+        var (status, title) = error is OperationCanceledException
+            ? (StatusCodes.Status504GatewayTimeout,
+                "Sunucu zamanında yanıt vermedi. İşlem tamamlanmış olabilir, tekrar denemeden önce kontrol edin.")
+            : (StatusCodes.Status502BadGateway,
+                "Sunucuya şu an ulaşılamıyor. İşlem tamamlanmış olabilir, tekrar denemeden önce kontrol edin.");
+        await ProxyProblems.WriteAsync(context, status, title);
+    }
+
+    /// <summary>Metot adını istemci belirler; bilinmeyen adlar loga yazılmaz.</summary>
+    private static string LogMethod(string method) =>
+        method is "GET" or "POST" or "PUT" or "DELETE" or "HEAD" or "OPTIONS" or "PATCH" ? method : "OTHER";
 
     /// <summary>
     /// Adres, çözülmüş Request.Path yerine ham yolla kurulur. Çözülmüş yol yeniden adrese çevrilirse
@@ -90,12 +135,17 @@ public sealed class ApiProxy(HttpClient client, ApiProxyOptions options)
         return request;
     }
 
-    /// <summary>Content-Type olduğu gibi aktarılır, hiç eklenmez: API'nin CSRF koruması bu başlığa bakar.</summary>
+    /// <summary>
+    /// Content-Type olduğu gibi aktarılır, hiç eklenmez: API'nin CSRF koruması bu başlığa bakar.
+    /// Veri değiştirebilen isteklerin içeriği boş olsa da null olmaz: SocketsHttpHandler içeriği null olan
+    /// bir isteği, API yanıt vermeden bağlantıyı kapatırsa kendiliğinden tekrar gönderir.
+    /// </summary>
     private static HttpContent? CreateContent(HttpContext context)
     {
         var source = context.Request;
         var hasBody = context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody == true;
-        if (!hasBody && source.ContentType is null)
+        var isReadOnly = HttpMethods.IsGet(source.Method) || HttpMethods.IsHead(source.Method);
+        if (!hasBody && source.ContentType is null && isReadOnly)
         {
             return null;
         }

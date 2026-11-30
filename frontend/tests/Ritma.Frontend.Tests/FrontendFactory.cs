@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Ritma.Frontend.Proxy;
 
 namespace Ritma.Frontend.Tests;
@@ -14,6 +15,7 @@ public class FrontendFactory : WebApplicationFactory<Program>
 
     private readonly string? _apiBaseUrl;
     private readonly TimeSpan? _headerTimeout;
+    private readonly ILoggerProvider? _logs;
 
     public FrontendFactory()
         : this(UnreachableApi)
@@ -21,16 +23,25 @@ public class FrontendFactory : WebApplicationFactory<Program>
     }
 
     // xUnit, IClassFixture için tek bir public kurucuya izin verir; bu yüzden internal.
-    internal FrontendFactory(string? apiBaseUrl, TimeSpan? headerTimeout = null)
+    internal FrontendFactory(string? apiBaseUrl, TimeSpan? headerTimeout = null, ILoggerProvider? logs = null)
     {
         _apiBaseUrl = apiBaseUrl;
         _headerTimeout = headerTimeout;
+        _logs = logs;
         UseKestrel(0);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        if (_logs is not null)
+        {
+            builder.ConfigureLogging(logging => logging.AddProvider(_logs));
+            // Sağlayıcıya özel kural, appsettings.json'daki log düzeylerinden önce gelir.
+            builder.ConfigureServices(services => services.Configure<LoggerFilterOptions>(options =>
+                options.Rules.Add(new LoggerFilterRule(_logs.GetType().FullName, null, LogLevel.Trace, null))));
+        }
+
         if (_apiBaseUrl is null)
         {
             return;
