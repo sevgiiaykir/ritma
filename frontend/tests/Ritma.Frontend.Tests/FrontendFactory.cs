@@ -1,21 +1,46 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Ritma.Frontend.Proxy;
 
 namespace Ritma.Frontend.Tests;
 
 /// <summary>Frontend'i "Testing" ortamında, gerçek bir yerel portta (Kestrel) başlatır.</summary>
 public class FrontendFactory : WebApplicationFactory<Program>
 {
-    public FrontendFactory() => UseKestrel(0);
+    /// <summary>Bu adreste API yoktur; API gerektirmeyen testler kullanır.</summary>
+    public const string UnreachableApi = "http://127.0.0.1:1";
 
-    protected virtual string? ApiBaseUrl => "http://127.0.0.1:1";
+    private readonly string? _apiBaseUrl;
+    private readonly TimeSpan? _headerTimeout;
+
+    public FrontendFactory()
+        : this(UnreachableApi)
+    {
+    }
+
+    // xUnit, IClassFixture için tek bir public kurucuya izin verir; bu yüzden internal.
+    internal FrontendFactory(string? apiBaseUrl, TimeSpan? headerTimeout = null)
+    {
+        _apiBaseUrl = apiBaseUrl;
+        _headerTimeout = headerTimeout;
+        UseKestrel(0);
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        if (!string.IsNullOrEmpty(ApiBaseUrl))
+        if (_apiBaseUrl is null)
         {
-            builder.UseSetting("Api:BaseUrl", ApiBaseUrl);
+            return;
+        }
+
+        builder.UseSetting("Api:BaseUrl", _apiBaseUrl);
+        if (_headerTimeout is { } timeout)
+        {
+            builder.ConfigureServices(services =>
+                services.Replace(ServiceDescriptor.Singleton(new ApiProxyOptions(new Uri(_apiBaseUrl), timeout))));
         }
     }
 

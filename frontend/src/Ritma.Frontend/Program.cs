@@ -1,10 +1,23 @@
+using Ritma.Frontend.Configuration;
+using Ritma.Frontend.Proxy;
+
 var builder = WebApplication.CreateBuilder(args);
+
+// Adres eksik ya da geçersizse uygulama başlamaz.
+builder.Services.AddSingleton(new ApiProxyOptions(
+    BaseUrl.Read(builder.Configuration, "Api:BaseUrl"),
+    HeaderTimeout: TimeSpan.FromSeconds(30)));
+builder.Services.AddSingleton(_ => ApiProxy.CreateClient());
+builder.Services.AddSingleton<ApiProxy>();
 
 var app = builder.Build();
 
 // Bütün sayfalar, CSS ve JS dosyaları wwwroot/ klasöründen sunulur.
 app.UseDefaultFiles();
 app.UseStaticFiles();
+
+// Tarayıcı yalnızca bu sunucuya bağlanır; API isteklerini Ritma.Api'ye proxy iletir.
+app.Map("/api/{**rest}", (HttpContext context, ApiProxy proxy) => proxy.ForwardAsync(context));
 
 // Danışan sayfaları: /r/{slug} ve /r/iptal/{token} aynı HTML dosyalarını sunar; JS adresi okur.
 // Kısıtlar önemli: eşleşen bir uç nokta varsa statik dosya sunulmaz; /r/booking.js gibi dosyalar slug sanılmamalı.
