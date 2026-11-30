@@ -18,13 +18,13 @@ public static class SettingsEndpoints
     {
         var group = api.MapGroup("/settings").RequireAuthorization();
 
-        group.MapGet("/", async (HttpContext http, ProviderService service) =>
+        group.MapGet("/", async (HttpContext http, ProviderService service, FrontendLinks links) =>
         {
             var result = await service.GetAsync(CurrentProvider.Id(http.User));
-            return result.ToHttp(p => ToDto(p, http.Request));
+            return result.ToHttp(p => ToDto(p, links));
         });
 
-        group.MapPut("/", async (SettingsRequest body, HttpContext http, ProviderService service) =>
+        group.MapPut("/", async (SettingsRequest body, HttpContext http, ProviderService service, FrontendLinks links) =>
         {
             var input = new InputParsing();
             var days = new Dictionary<DayOfWeek, TimeRange?>();
@@ -48,20 +48,18 @@ public static class SettingsEndpoints
 
             var result = await service.UpdateSettingsAsync(
                 CurrentProvider.Id(http.User), body.SessionLengthMinutes, new WorkingHours(days));
-            return result.ToHttp(p => ToDto(p, http.Request));
+            return result.ToHttp(p => ToDto(p, links));
         });
 
         return api;
     }
 
-    public static string BookingUrl(HttpRequest request, string slug) => $"{request.Scheme}://{request.Host}/r/{slug}";
-
-    private static object ToDto(Provider p, HttpRequest request) => new
+    private static object ToDto(Provider p, FrontendLinks links) => new
     {
         sessionLengthMinutes = p.SessionLengthMinutes,
         workingHours = Enum.GetValues<DayOfWeek>().ToDictionary(
             d => d.ToString().ToLowerInvariant(),
             d => p.WorkingHours.For(d) is { } r ? new { start = r.Start.ToString("HH:mm"), end = r.End.ToString("HH:mm") } : null),
-        bookingUrl = BookingUrl(request, p.Slug),
+        bookingUrl = links.Booking(p.Slug),
     };
 }

@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Extensions.FileProviders;
 using Ritma.Api.Auth;
+using Ritma.Api.Configuration;
 using Ritma.Api.Features;
 using Ritma.Api.Http;
 using Ritma.Core.Data;
@@ -11,6 +12,7 @@ using Ritma.Infrastructure;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(new FrontendLinks(BaseUrl.Read(builder.Configuration, "Frontend:BaseUrl")));
 builder.Services.AddRitmaInMemory();
 builder.Services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
 builder.Services.AddScoped<ProviderService>();

@@ -17,10 +17,18 @@ public class RitmaFactory : WebApplicationFactory<Program>
 
     protected virtual int PermitPerMinute => 1000;
 
+    /// <summary>Boşsa ayar hiç verilmez.</summary>
+    protected virtual string? FrontendBaseUrl => "https://frontend.test/";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(Environment);
         builder.UseSetting("RateLimiting:PermitPerMinute", PermitPerMinute.ToString());
+        if (!string.IsNullOrEmpty(FrontendBaseUrl))
+        {
+            builder.UseSetting("Frontend:BaseUrl", FrontendBaseUrl);
+        }
+
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<TimeProvider>();

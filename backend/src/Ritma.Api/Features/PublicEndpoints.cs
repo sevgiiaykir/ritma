@@ -22,7 +22,7 @@ public static class PublicEndpoints
         group.MapGet("/providers/{slug}/slots", async (string slug, BookingService service) =>
             (await service.GetSlotsAsync(slug)).ToHttp(days => days.Select(d => new { date = d.Date, starts = d.Starts })));
 
-        group.MapPost("/providers/{slug}/bookings", async (string slug, BookingRequest body, HttpContext http, BookingService service) =>
+        group.MapPost("/providers/{slug}/bookings", async (string slug, BookingRequest body, BookingService service, FrontendLinks links) =>
         {
             var input = new InputParsing();
             var start = input.DateTime("start", body.Start);
@@ -36,7 +36,7 @@ public static class PublicEndpoints
             {
                 start = a.Start,
                 end = a.End,
-                cancelUrl = $"{http.Request.Scheme}://{http.Request.Host}/r/iptal/{a.CancelToken}",
+                cancelUrl = links.Cancel(a.CancelToken),
             });
         }).RequireRateLimiting(RateLimits.Strict);
 
