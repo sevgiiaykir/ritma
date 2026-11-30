@@ -55,12 +55,11 @@ Yukarıdan aşağıya: **Hero** (`.hero`), **Tanıdık geldi mi?** (`.problem`, 
 - **Sunucu:** `dotnet run --project backend/src/Ritma.Api`. Adres: `http://localhost:5028`. Tek sunucu hem API'yi (`/api/...`) hem `web/` klasörünü sunar. `web/` yolu `Web:RootPath` ayarından okunur.
 - **Demo hesabı** (yalnızca Development ortamında yüklenir): `demo@ritma.local` / `demo1234`. Rezervasyon linki: `/r/demo-danisman`.
 - **Backend testleri:** `dotnet test backend/Ritma.sln`.
-- **Web testleri:** test sayfaları tarayıcıda açılır, en altta "N/N geçti" yazar. Başsız çalıştırmak için: `msedge --headless=new --disable-gpu --virtual-time-budget=5000 --dump-dom <adres>` ve çıktıda `id="summary"` aranır.
+- **Web testleri:** test sayfaları tarayıcıda açılır, en altta "N/N geçti" yazar. Başsız çalıştırmak için (Git Bash; `msedge` PATH'te değildir): `"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --disable-gpu --user-data-dir="$(cygpath -m "$(mktemp -d)")" --virtual-time-budget=5000 --dump-dom "<adres>"` ve çıktıda `id="summary"` aranır. `--dump-dom` iframe içeriğini göstermez; başarısız testler `li.fail` satırlarında okunur.
   - `web/tests/signup-form.test.html`: dosyadan açılabilir.
   - `web/tests/shared.test.html`: sunucu üzerinden açılır (`/tests/shared.test.html`).
-  - `web/tests/panel.e2e.html`: sunucu açıkken uçtan uca testler. Parametreler: `suite=today,clients,calendar,booking` ve `w=` (iframe genişliği, varsayılan 1280; mobil için `w=360`). Daha uzun bir `--virtual-time-budget` (ör. 60000) gerekir. Veriler bellekte olduğu için testler demo hesabına yeni kayıt ekler.
+  - `web/tests/panel.e2e.html`: sunucu açıkken uçtan uca testler. Parametreler: `suite=today,clients,calendar,booking` ve `w=` (iframe genişliği, varsayılan 1280; mobil için `w=360`). Daha uzun bir `--virtual-time-budget` (ör. 60000) gerekir. `suite` verilmezse yalnızca `today` çalışır. Temizlik randevuları silmez, iptal eder; eklenen müşteriler sunucu kapanana kadar kalır. `today` testleri için bugün 17:00–23:30 arasında 60 dakikalık boş bir aralık gerekir.
 - **Test için ayrı sunucu:** `ASPNETCORE_ENVIRONMENT=Development dotnet run --project backend/src/Ritma.Api --no-launch-profile --urls http://localhost:5099`. 5028'deki geliştirme sunucusuyla çakışmaz; demo hesabı yalnızca Development'ta yüklenir.
-- **Git Bash'te Edge:** `"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"`. Her çalıştırmada ayrı `--user-data-dir` verilir. `--dump-dom` iframe içeriğini göstermez; başarısız testler `li.fail` satırlarında okunur.
 - **Sunucuyu durdurmak:** Önce sürecin gerçekten Ritma sunucusu olduğu doğrulanır (PID, komut satırında `Ritma.Api`, dinlediği port). Önce normal kapatma denenir (`taskkill /PID <pid>`, `/F` olmadan). Sunucu konsol uygulaması olduğu için bu reddedilirse ve kapatmak gerçekten gerekiyorsa yalnızca o PID `/F` ile kapatılır; `/T` kullanılmaz. Başka uygulamaların süreçlerine (diğer .NET, MSBuild, Visual Studio, Windows) dokunulmaz.
 - **İstek logu:** `env "Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics=Information" dotnet run …`. Adında nokta olan değişken Bash'te `VAR=x` biçimiyle verilemez.
 
@@ -68,10 +67,16 @@ Yukarıdan aşağıya: **Hero** (`.hero`), **Tanıdık geldi mi?** (`.problem`, 
 
 - **Dosya, klasör, sınıf ve uç nokta adları İngilizce olur** (ör. `signup-form.js`, `images/`). Kullanıcının gördüğü yazılar Türkçe kalır.
 - CSS sınıf adları mevcut düzene uyar: `bolum__parca` biçiminde, İngilizce (ör. `hero__title`, `booking__day`).
-- Yeni renkler doğrudan yazılmaz; `web/shared/theme.css` içindeki `:root` bölümüne değişken olarak eklenir. Butonlar ortak `.button` sınıfını kullanır.
+- Yeni renkler doğrudan yazılmaz; `:root` değişkeni olarak eklenir. Genel renkler `web/shared/theme.css`, panel ve rezervasyona özgü olanlar (randevu durumları vb.) `web/shared/ui.css` içindedir. Butonlar ortak `.button` sınıfını kullanır.
 - Sayfalar mobilde de düzgün görünmeli ve klavyeyle kullanılabilmeli.
 - `Ritma.Core` ASP.NET Core türü kullanmaz. Depo arayüzleri Core'da, uygulamaları Infrastructure'dadır.
 - Bir sağlayıcı yalnızca kendi verisini görebilir. Aynı saate iki randevu yazılamaz. İptal linkleri tahmin edilemez olmalıdır.
+- Tarih ve saatler İstanbul'a göre yorumlanır: backend'de `RitmaTime` ve `TimeProvider` (`DateTime.Now` değil), web'de `shared/dates.js` kullanılır. API'ye gönderilen tarih-saatte ofset zorunludur (ör. `+03:00`).
+- Randevu çakışma kontrolü ve kayıt aynı `IProviderLock` kilidi içinde yapılır.
+- Servisler `Result<T>` döner; API hataları `Problems` ile `{ title, status, errors?, detail? }` biçiminde verilir. İstekteki tarih ve saatler metin olarak alınıp `InputParsing` ile ayrıştırılır.
+- `/api` altındaki POST/PUT istekleri gövde boş olsa da JSON olmalıdır, yoksa 415 döner (CSRF koruması). Web'de istekler `shared/api.js` ile yapılır.
+- Kayıt, giriş ve linkten randevu alma IP başına ortak bir istek sınırına tabidir (`RateLimiting:PermitPerMinute`: varsayılan 10, Development'ta 120); aşılırsa 429 döner.
+- API testleri `RitmaFactory` ile "Testing" ortamında çalışır: saat 2026-12-01 09:00'a (+03:00) sabittir, demo verisi yüklenmez. Bunun dışında bir ortam ya da istek sınırı gerekiyorsa factory'den türetilir.
 - E2E testleri oluşturdukları veriyi `trackAppointment()` ya da `onCleanup()` ile kaydeder; her grubun sonunda geri alınır. Önceki testin ürettiği değere `needs()` ile bağlanılır.
 - DOM'da içerik değiştirmek için `web/shared/dom.js` içindeki `fill()` kullanılır; yerleşik `append()` `null` değerini "null" metni olarak yazar.
 - `web/r/` altındaki dosyalar uzantılı olur; uzantısız adlar `/r/{slug}` rotasına düşer.
