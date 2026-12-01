@@ -19,6 +19,8 @@ Tasarım belgeleri ve uygulama planları `docs/superpowers/` altındadır.
 
 ## Depo yapısı
 
+> **Geçici not (Görev 7'de kaldırılacak):** `web/` klasörü artık yok. HTML ve JS dosyaları `frontend/src/Ritma.Frontend/wwwroot/`, CSS dosyaları aynı yerdeki `css/` klasöründedir. Aşağıda `web/` geçen yollar buna göre okunur. Plan: `docs/superpowers/plans/2026-11-30-frontend-architecture.md`.
+
 ```
 backend/
   Ritma.sln
@@ -52,17 +54,20 @@ Yukarıdan aşağıya: **Hero** (`.hero`), **Tanıdık geldi mi?** (`.problem`, 
 
 ## Komutlar
 
-- **Sunucu:** `dotnet run --project backend/src/Ritma.Api`. Adres: `http://localhost:5028`. Tek sunucu hem API'yi (`/api/...`) hem `web/` klasörünü sunar. `web/` yolu `Web:RootPath` ayarından okunur.
+- **Sunucular (iki terminal):** `dotnet run --project backend/src/Ritma.Api` (API, 5028) ve `dotnet run --project frontend/src/Ritma.Frontend` (sayfalar, 5030). Uygulama `http://localhost:5030` adresinden açılır, frontend `/api` isteklerini API'ye iletir. API, Görev 6'ya kadar `Web:RootPath` ile sayfaları da sunar.
 - **Demo hesabı** (yalnızca Development ortamında yüklenir): `demo@ritma.local` / `demo1234`. Rezervasyon linki: `/r/demo-danisman`.
 - **Backend testleri:** `dotnet test backend/Ritma.sln`.
+- **Frontend testleri:** `dotnet test frontend/Ritma.Frontend.sln`.
 - **Web testleri:** test sayfaları tarayıcıda açılır, en altta "N/N geçti" yazar. Başsız çalıştırmak için (Git Bash; `msedge` PATH'te değildir): `"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --disable-gpu --user-data-dir="$(cygpath -m "$(mktemp -d)")" --virtual-time-budget=5000 --dump-dom "<adres>"` ve çıktıda `id="summary"` aranır. `--dump-dom` iframe içeriğini göstermez; başarısız testler `li.fail` satırlarında okunur.
   - `web/tests/signup-form.test.html`: dosyadan açılabilir.
   - `web/tests/shared.test.html`: sunucu üzerinden açılır (`/tests/shared.test.html`).
   - `web/tests/panel.e2e.html`: sunucu açıkken uçtan uca testler. Parametreler: `suite=today,clients,calendar,booking` ve `w=` (iframe genişliği, varsayılan 1280; mobil için `w=360`). Daha uzun bir `--virtual-time-budget` (ör. 60000) gerekir. `suite` verilmezse yalnızca `today` çalışır. Temizlik randevuları silmez, iptal eder; eklenen müşteriler sunucu kapanana kadar kalır. `today` testleri için bugün 17:00–23:30 arasında 60 dakikalık boş bir aralık gerekir.
-- **Test için ayrı sunucu:** `ASPNETCORE_ENVIRONMENT=Development dotnet run --project backend/src/Ritma.Api --no-launch-profile --urls http://localhost:5099`. 5028'deki geliştirme sunucusuyla çakışmaz; demo hesabı yalnızca Development'ta yüklenir.
+- **Test için ayrı sunucular (ayrı arka plan görevlerinde):** 5028/5030'daki geliştirme sunucularıyla çakışmaz; demo hesabı yalnızca Development'ta yüklenir.
+  - API: `ASPNETCORE_ENVIRONMENT=Development Frontend__BaseUrl=http://localhost:5098 dotnet run --project backend/src/Ritma.Api --no-launch-profile --urls http://localhost:5099`
+  - Frontend: `ASPNETCORE_ENVIRONMENT=Development Api__BaseUrl=http://localhost:5099 dotnet run --project frontend/src/Ritma.Frontend --no-launch-profile --urls http://localhost:5098`
 - **Sunucunun hazır olmasını beklemek (Git Bash):** `curl -s --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null -w "%{http_code}\n" http://localhost:5099/`. `200` dönünce testler başlatılır.
-- **Sunucuyu durdurmak:** Önce sürecin gerçekten Ritma sunucusu olduğu doğrulanır (PID, komut satırında `Ritma.Api`, dinlediği port). Önce normal kapatma denenir (`taskkill /PID <pid>`, `/F` olmadan). Sunucu konsol uygulaması olduğu için bu reddedilirse ve kapatmak gerçekten gerekiyorsa yalnızca o PID `/F` ile kapatılır; `/T` kullanılmaz. Başka uygulamaların süreçlerine (diğer .NET, MSBuild, Visual Studio, Windows) dokunulmaz.
-  - PID, Git Bash'te `netstat -ano | grep ":5099" | grep LISTEN` ile bulunur; PowerShell'de `Get-CimInstance Win32_Process -Filter "ProcessId=<pid>" | Format-List Name,CommandLine` ile doğrulanır (süreç adı `Ritma.Api.exe`). `/F` ile kapatılan sunucunun arka plan görevi "failed" (çıkış kodu 1) görünebilir; kapatma bilerek yapıldıysa bu tek başına hata sayılmaz.
+- **Sunucuyu durdurmak:** Önce sürecin gerçekten Ritma sunucusu olduğu doğrulanır (PID, komut satırında `Ritma.Api` ya da `Ritma.Frontend`, dinlediği port). Önce normal kapatma denenir (`taskkill /PID <pid>`, `/F` olmadan). Sunucu konsol uygulaması olduğu için bu reddedilirse ve kapatmak gerçekten gerekiyorsa yalnızca o PID `/F` ile kapatılır; `/T` kullanılmaz. Başka uygulamaların süreçlerine (diğer .NET, MSBuild, Visual Studio, Windows) dokunulmaz.
+  - PID, Git Bash'te `netstat -ano | grep ":5099" | grep LISTEN` ile bulunur; PowerShell'de `Get-CimInstance Win32_Process -Filter "ProcessId=<pid>" | Format-List Name,CommandLine` ile doğrulanır (süreç adı `Ritma.Api.exe` ya da `Ritma.Frontend.exe`; frontend test sunucusunun portu 5098). `/F` ile kapatılan sunucunun arka plan görevi "failed" (çıkış kodu 1) görünebilir; kapatma bilerek yapıldıysa bu tek başına hata sayılmaz.
 - **İstek logu:** `env "Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics=Information" dotnet run …`. Adında nokta olan değişken Bash'te `VAR=x` biçimiyle verilemez.
 
 ## Kurallar
@@ -83,12 +88,15 @@ Yukarıdan aşağıya: **Hero** (`.hero`), **Tanıdık geldi mi?** (`.problem`, 
 - DOM'da içerik değiştirmek için `web/shared/dom.js` içindeki `fill()` kullanılır; yerleşik `append()` `null` değerini "null" metni olarak yazar.
 - `web/r/` altındaki dosyalar uzantılı olur; uzantısız adlar `/r/{slug}` rotasına düşer.
 - Belirsiz yeni isteklerde `brainstorming` dahil diğer becerilerden önce `refine-prompt` kullanılır.
+- `bookingUrl` ve `cancelUrl`, isteğin `Host` değerinden değil, API'nin `Frontend:BaseUrl` ayarından üretilir. Bu ayar ve frontend'in `Api:BaseUrl` ayarı zorunludur, eksik ya da geçersizse ilgili uygulama başlamaz.
+- API, kullanıcının IP ve HTTPS bilgisini yalnızca güvenilen proxy'den alır. Frontend başka bir sunucudaysa IP'si `ForwardedHeaders:KnownProxies` **listesine** eklenir (ör. `ForwardedHeaders__KnownProxies__0=10.0.0.5`). `IPAddress.TryParse`, `010.0.0.5` değerini `8.0.0.5` olarak okur; bu yüzden geçersiz ya da eksik IP'lerde API başlamaz, bu kontrol gevşetilmez.
+- Güvenlik kuralı eklenince ya da değişince ilgili koruma geçici olarak bozulur, testin başarısız olduğu görülür, sonra kod geri alınır. Test yine geçiyorsa eksik durum eklenir.
 
 ## Git
 
 - Kullanıcı açıkça onay vermeden hiçbir branch üzerinde commit, push, merge yapılmaz ve PR açılmaz. Onay her işlem için ayrı alınır; bir kez verilen onay sonrakileri kapsamaz.
 - Bu kural Superpowers planları ve becerileri (writing-plans, executing-plans, subagent-driven-development, finishing-a-development-branch vb.) için de geçerlidir. Planda "Commit" adımı olsa bile kullanıcıya sorulmadan commit atılmaz.
-- `gh` kurulu değil. PR için `https://github.com/sevgiiaykir/ritma/compare/main...<dal>?quick_pull=1&title=…&body=…` adresi tarayıcıda açılır, PR'ı kullanıcı oluşturur. Bu da ayrı onayla yapılır.
+- `gh` kurulu değil. PR için `https://github.com/sevgiiaykir/ritma/compare/main...<dal>?quick_pull=1&title=…&body=…` adresi tarayıcıda açılır, PR'ı kullanıcı oluşturur. Bu da ayrı onayla yapılır. Açıklama PowerShell'de dosyadan UTF-8 okunur, başlık ve açıklama `[uri]::EscapeDataString` ile kodlanır, adres `Start-Process` ile açılır. Başlıktaki Türkçe karakterler `[char]0x…` ile yazılır. Adres 8.000 karakteri geçerse açılmaz, açıklama kısaltılır (bu sınır bir önlemdir, test edilmedi).
 
 ## Bilinen sorunlar
 
