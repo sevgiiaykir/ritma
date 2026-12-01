@@ -82,6 +82,7 @@ Yukarıdan aşağıya: **Hero** (`.hero`), **Tanıdık geldi mi?** (`.problem`, 
 - E2E testleri oluşturdukları veriyi `trackAppointment()` ya da `onCleanup()` ile kaydeder; her grubun sonunda geri alınır. Önceki testin ürettiği değere `needs()` ile bağlanılır.
 - DOM'da içerik değiştirmek için `web/shared/dom.js` içindeki `fill()` kullanılır; yerleşik `append()` `null` değerini "null" metni olarak yazar.
 - `web/r/` altındaki dosyalar uzantılı olur; uzantısız adlar `/r/{slug}` rotasına düşer.
+- Belirsiz yeni isteklerde `brainstorming` dahil diğer becerilerden önce `refine-prompt` kullanılır.
 
 ## Git
 
