@@ -60,6 +60,31 @@ html {
   color: var(--muted);
 }
 
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+/* İkincil buton: ana buton erken erişim olarak kalır. */
+.hero__login {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--input-border);
+}
+
+.hero__login:hover:not(:disabled) {
+  background: var(--surface);
+}
+
+@media (max-width: 480px) {
+  .hero__actions {
+    flex-direction: column;
+    align-items: center;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
