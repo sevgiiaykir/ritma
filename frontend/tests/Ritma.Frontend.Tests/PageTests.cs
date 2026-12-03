@@ -13,6 +13,7 @@ public class PageTests : IClassFixture<FrontendFactory>
 
     [Theory]
     [InlineData("/", "<h1 class=\"hero__title\">Ritma</h1>")]
+    [InlineData("/", "<a class=\"button hero__login\" href=\"/app/login.html\">Giriş yap</a>")]
     [InlineData("/app/", "data-page=\"panel\"")]
     [InlineData("/app/login.html", "/app/auth.js")]
     [InlineData("/app/register.html", "/app/auth.js")]
