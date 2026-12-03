@@ -71,10 +71,12 @@ Yukarıdan aşağıya: **Hero** (`.hero`), **Tanıdık geldi mi?** (`.problem`, 
 - **Test için ayrı sunucular (ayrı arka plan görevlerinde):** 5028/5030'daki geliştirme sunucularıyla çakışmaz; demo hesabı yalnızca Development'ta yüklenir. Testler frontend adresinden (5098) yapılır.
   - API: `ASPNETCORE_ENVIRONMENT=Development Frontend__BaseUrl=http://localhost:5098 dotnet run --project backend/src/Ritma.Api --no-launch-profile --urls http://localhost:5099`
   - Frontend: `ASPNETCORE_ENVIRONMENT=Development Api__BaseUrl=http://localhost:5099 dotnet run --project frontend/src/Ritma.Frontend --no-launch-profile --urls http://localhost:5098`
+- **Linkten randevu uç noktaları (elle deneme):** `GET /api/public/providers/{slug}` ve `/slots`, `POST /api/public/providers/{slug}/bookings` (`start`, `fullName`, `phone`, `email`), `GET /api/public/bookings/{token}`, `POST /api/public/bookings/{token}/cancel` (gövde `{}`).
 - **Sunucunun hazır olmasını beklemek (Git Bash):** `curl -s --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null -w "%{http_code}\n" <adres>`. Frontend için `http://localhost:5098/`, API için `http://localhost:5099/api/public/providers/demo-danisman`; ikisi de `200` dönünce testler başlatılır. API'nin kök adresi (`/`) 404 döner.
 - **Sunucuyu durdurmak:** Önce sürecin gerçekten Ritma sunucusu olduğu doğrulanır (PID, komut satırında `Ritma.Api` ya da `Ritma.Frontend`, dinlediği port). Önce normal kapatma denenir (`taskkill /PID <pid>`, `/F` olmadan). Sunucu konsol uygulaması olduğu için bu reddedilirse ve kapatmak gerçekten gerekiyorsa yalnızca o PID `/F` ile kapatılır; `/T` kullanılmaz. Başka uygulamaların süreçlerine (diğer .NET, MSBuild, Visual Studio, Windows) dokunulmaz.
   - PID, Git Bash'te `netstat -ano | grep ":5099" | grep LISTEN` ile bulunur; PowerShell'de `Get-CimInstance Win32_Process -Filter "ProcessId=<pid>" | Format-List Name,CommandLine` ile doğrulanır. Süreç adları `Ritma.Api.exe` (test portu 5099) ve `Ritma.Frontend.exe` (test portu 5098). `/F` ile kapatılan sunucunun arka plan görevi "failed" (çıkış kodu 1) görünebilir; kapatma bilerek yapıldıysa bu tek başına hata sayılmaz.
 - **İstek logu:** `env "Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics=Information" dotnet run …`. Adında nokta olan değişken Bash'te `VAR=x` biçimiyle verilemez. Bu log istek yolunu ve sorgusunu yazar, yani iptal anahtarı ya da müşteri arama metni içerebilir; paylaşılmadan önce bunlar temizlenir.
+- **Python yok:** `python` çalışmaz (Microsoft Store kısayoluna düşer). Metin düzenlemek için Edit/Write ya da `sed` kullanılır.
 - **Yayın çıktısı:** `dotnet publish frontend/src/Ritma.Frontend -c Release -o <geçici-klasör>`. Çıktıda `wwwroot/index.html` ve `wwwroot/css/` bulunur, `wwwroot/tests/` bulunmaz.
 
 ## Kurallar
@@ -96,6 +98,7 @@ Yukarıdan aşağıya: **Hero** (`.hero`), **Tanıdık geldi mi?** (`.problem`, 
 - DOM'da içerik değiştirmek için `shared/dom.js` içindeki `fill()` kullanılır; yerleşik `append()` `null` değerini "null" metni olarak yazar.
 - `wwwroot/r/` altındaki dosyalar uzantılı olur; uzantısız adlar `/r/{slug}` rotasına düşer. Rota kısıtları: slug `^[a-z0-9-]+$`, iptal anahtarı `^[A-Za-z0-9_-]+$`.
 - Belirsiz yeni isteklerde `brainstorming` dahil diğer becerilerden önce `refine-prompt` kullanılır.
+- Superpowers planlarında görev başlıkları `### Task N: …` biçiminde yazılır; plan betikleri (`task-start`) "Görev N" başlığını tanımaz.
 - `bookingUrl` ve `cancelUrl`, isteğin `Host` değerinden değil, API'nin `Frontend:BaseUrl` ayarından üretilir.
 - **Frontend proxy'si** (`Proxy/ApiProxy.cs`):
   - Yalnızca `/api` ve altını iletir (`/apix` iletilmez). Hedef her zaman `Api:BaseUrl` ayarıdır; istekteki `Host` ya da mutlak adres hedefi değiştiremez.
