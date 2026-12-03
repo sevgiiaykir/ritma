@@ -9,7 +9,7 @@ Ritma; danışman, koç, eğitmen, diyetisyen gibi serbest çalışan hizmet sa�
 - **Backend API** (`backend/`): sağlayıcı kaydı ve girişi, müşteriler, randevular, çalışma saatleri ve danışanın linkten randevu alıp iptal etmesi. Yalnızca `/api/...` yollarına cevap verir, sayfa sunmaz. Veriler şimdilik bellekte durur; sunucu yeniden başlayınca silinir.
 - **Frontend** (`frontend/`): bütün sayfaları sunan ayrı bir .NET uygulaması (`Ritma.Frontend`). `/api` isteklerini kendi proxy'siyle API'ye iletir.
   - Tanıtım sayfası (`/`).
-  - Sağlayıcı paneli (`/app/`): **Bugün**, **Müşteriler**, **Takvim** (haftalık ve aylık), **Ayarlar** sekmeleri.
+  - Sağlayıcı paneli (`/app/`): **Bugün**, **Müşteriler**, **Takvim** (haftalık ve aylık), **Ayarlar** sekmeleri. Giriş `/app/login.html`, kayıt `/app/register.html`; giriş yapılmadan `/app/` açılırsa giriş sayfasına yönlendirir.
   - Danışan sayfaları: rezervasyon (`/r/{slug}`) ve iptal (`/r/iptal/{token}`).
 - **Mobil** (`mobile/`): ileride yapılacak, henüz yok. API bu yüzden istemciden bağımsız tasarlanır.
 
@@ -44,10 +44,12 @@ docs/superpowers/             tasarım belgeleri ve planlar
 
 ### Tanıtım sayfası (`frontend/src/Ritma.Frontend/wwwroot/index.html`)
 
-Yukarıdan aşağıya: **Hero** (`.hero`), **Tanıdık geldi mi?** (`.problem`, mesajlaşma baloncukları; gerçek bir uygulamayı taklit etmez, logo veya marka kullanılmaz), **Nasıl çalışır?** (`.steps`), **Kimler için?** (`.audience`), **Erken erişim** (`.signup`, `id="erken-erisim"`), **Alt bilgi** (`.footer`).
+Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde erken erişim butonu ve `/app/login.html`'e giden ikincil "Giriş yap" butonu), **Tanıdık geldi mi?** (`.problem`, mesajlaşma baloncukları; gerçek bir uygulamayı taklit etmez, logo veya marka kullanılmaz), **Nasıl çalışır?** (`.steps`), **Kimler için?** (`.audience`), **Erken erişim** (`.signup`, `id="erken-erisim"`), **Alt bilgi** (`.footer`).
 
 - `signup-form.js` klasik script olarak kalır (ES modülü değil), böylece sayfa diskten açıldığında da çalışır. Formu sayfadan ayrılmadan gönderir. Sonucu formun altında (`.signup__status`) ya da form yerine teşekkür mesajıyla gösterir. Fonksiyonlarını test için `window.RitmaSignup` altında açar.
 - Erken erişim formu backend'e bağlı değildir. Form servisi seçilince `.signup__form` öğesinin `action` değerine servisin `https://` adresi yazılır. Adres boşken form gönderilirse "Kayıt henüz açık değil" mesajı gösterilir.
+- Sayfa yalnızca `theme.css` ve `landing.css` yükler; `ui.css`'teki `.button--ghost` gibi sınıflar burada yoktur, gereken stil `landing.css`'e eklenir.
+- "Giriş yap" bağlantısı mutlak yoldur, sayfa diskten açılınca çalışmaz (bilerek kabul edildi).
 
 ## Teknoloji
 
