@@ -1,6 +1,5 @@
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.Extensions.FileProviders;
 using Ritma.Api.Auth;
 using Ritma.Api.Configuration;
 using Ritma.Api.Features;
@@ -56,15 +55,6 @@ var app = builder.Build();
 // İstek sınırı ve giriş çerezi gerçek IP ve HTTPS bilgisini kullansın diye ilk sırada çalışır.
 app.UseForwardedHeaders();
 
-// web/ klasörü (tanıtım sayfası, panel, rezervasyon sayfaları) statik olarak sunulur.
-var webRoot = Path.GetFullPath(Path.Combine(
-    app.Environment.ContentRootPath,
-    app.Configuration["Web:RootPath"] ?? "../../../web"));
-var webFiles = new PhysicalFileProvider(webRoot);
-
-app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = webFiles });
-app.UseStaticFiles(new StaticFileOptions { FileProvider = webFiles });
-
 app.UseJsonOnlyApi();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -80,19 +70,11 @@ api.MapPublic();
 // Bilinmeyen API yolları HTML değil JSON 404 döner.
 api.MapFallback(() => Problems.Create(StatusCodes.Status404NotFound, Error.NotFoundTitle));
 
-// Danışan sayfaları: /r/{slug} ve /r/iptal/{token} aynı HTML dosyalarını sunar; JS adresi okur.
-// Kısıtlar önemli: eşleşen bir uç nokta varsa statik dosya sunulmaz; /r/booking.js gibi dosyalar slug sanılmamalı.
-app.MapGet("/r/iptal/{token:regex(^[A-Za-z0-9_-]+$)}", () => HtmlPage(webFiles, "r/cancel.html"));
-app.MapGet("/r/{slug:regex(^[a-z0-9-]+$)}", () => HtmlPage(webFiles, "r/index.html"));
-
 if (app.Environment.IsDevelopment())
 {
     await DemoSeeder.SeedAsync(app.Services);
 }
 
 app.Run();
-
-static IResult HtmlPage(IFileProvider files, string path) =>
-    Results.File(files.GetFileInfo(path).PhysicalPath!, "text/html; charset=utf-8");
 
 public partial class Program;

@@ -27,7 +27,7 @@ backend/
   Ritma.http                  API'yi elle denemek için örnek istekler
   src/Ritma.Core/             modeller ve iş kuralları; ASP.NET Core türü kullanmaz
   src/Ritma.Infrastructure/   bellek içi depolar, demo verisi
-  src/Ritma.Api/              Minimal API uç noktaları, giriş, web/ klasörünün statik sunumu
+  src/Ritma.Api/              Minimal API uç noktaları, giriş (sayfa sunmaz)
   tests/Ritma.Core.Tests/
   tests/Ritma.Api.Tests/
 web/
@@ -54,7 +54,7 @@ Yukarıdan aşağıya: **Hero** (`.hero`), **Tanıdık geldi mi?** (`.problem`, 
 
 ## Komutlar
 
-- **Sunucular (iki terminal):** `dotnet run --project backend/src/Ritma.Api` (API, 5028) ve `dotnet run --project frontend/src/Ritma.Frontend` (sayfalar, 5030). Uygulama `http://localhost:5030` adresinden açılır, frontend `/api` isteklerini API'ye iletir. API, Görev 6'ya kadar `Web:RootPath` ile sayfaları da sunar.
+- **Sunucular (iki terminal):** `dotnet run --project backend/src/Ritma.Api` (API, 5028) ve `dotnet run --project frontend/src/Ritma.Frontend` (sayfalar, 5030). Uygulama `http://localhost:5030` adresinden açılır, frontend `/api` isteklerini API'ye iletir. API yalnızca `/api/...` yollarına cevap verir; sayfaları frontend sunar.
 - **Demo hesabı** (yalnızca Development ortamında yüklenir): `demo@ritma.local` / `demo1234`. Rezervasyon linki: `/r/demo-danisman`.
 - **Backend testleri:** `dotnet test backend/Ritma.sln`.
 - **Frontend testleri:** `dotnet test frontend/Ritma.Frontend.sln`.

@@ -49,43 +49,19 @@ public class RoutingTests : IClassFixture<RitmaFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
     }
 
-    [Fact]
-    public async Task AppRoute_ServesPanel()
-    {
-        var response = await _factory.NewClient().GetAsync("/app/");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("data-page=\"panel\"", await response.Content.ReadAsStringAsync());
-    }
-
-    [Fact]
-    public async Task BookingRoute_ServesBookingPage()
-    {
-        var response = await _factory.NewClient().GetAsync("/r/ayse-yilmaz");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
-        Assert.Contains("data-page=\"booking\"", await response.Content.ReadAsStringAsync());
-    }
-
-    [Fact]
-    public async Task CancelRoute_ServesCancelPage()
-    {
-        var response = await _factory.NewClient().GetAsync("/r/iptal/abc123");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("data-page=\"cancel\"", await response.Content.ReadAsStringAsync());
-    }
-
+    // Sayfaları frontend sunar; API yalnızca /api/... yollarına cevap verir.
     [Theory]
-    [InlineData("/r/booking.js", "text/javascript")]
-    [InlineData("/css/booking.css", "text/css")]
-    public async Task BookingAssets_ServedAsStaticFiles(string path, string mediaType)
+    [InlineData("/")]
+    [InlineData("/app/")]
+    [InlineData("/app/login.html")]
+    [InlineData("/r/ayse-yilmaz")]
+    [InlineData("/r/iptal/abc123")]
+    [InlineData("/css/theme.css")]
+    public async Task FrontendPath_Returns404(string path)
     {
         var response = await _factory.NewClient().GetAsync(path);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(mediaType, response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
