@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Ritma; danışman, koç, eğitmen, diyetisyen gibi serbest çalışan hizmet sağlayıcılar için bir randevu ve müşteri takip sistemi. Projede üç parça var:
 
-- **Backend API** (`backend/`): sağlayıcı kaydı ve girişi, müşteriler, randevular, çalışma saatleri ve danışanın linkten randevu alıp iptal etmesi. Yalnızca `/api/...` yollarına cevap verir, sayfa sunmaz. Veriler şimdilik bellekte durur; sunucu yeniden başlayınca silinir.
+- **Backend API** (`backend/`): sağlayıcı kaydı ve girişi, müşteriler, randevular, çalışma saatleri ve danışanın linkten randevu alıp iptal etmesi. Yalnızca `/api/...` yollarına cevap verir, sayfa sunmaz. Veriler şimdilik bellekte durur; sunucu yeniden başlayınca silinir. PostgreSQL (Neon) bağlantısı ve tablolar hazırlanıyor, depolar henüz bellekte.
 - **Frontend** (`frontend/`): bütün sayfaları sunan ayrı bir .NET uygulaması (`Ritma.Frontend`). `/api` isteklerini kendi proxy'siyle API'ye iletir.
   - Tanıtım sayfası (`/`).
   - Sağlayıcı paneli (`/app/`): **Bugün**, **Müşteriler**, **Takvim** (haftalık ve aylık), **Ayarlar** sekmeleri. Giriş `/app/login.html`, kayıt `/app/register.html`; giriş yapılmadan `/app/` açılırsa giriş sayfasına yönlendirir.
@@ -24,7 +24,7 @@ backend/
   Ritma.sln
   Ritma.http                  API'yi elle denemek için örnek istekler (doğrudan API'ye, 5028)
   src/Ritma.Core/             modeller ve iş kuralları; ASP.NET Core türü kullanmaz
-  src/Ritma.Infrastructure/   bellek içi depolar, demo verisi
+  src/Ritma.Infrastructure/   bellek içi depolar, demo verisi, PostgreSQL açılış kontrolü ve SQL betikleri (Postgres/)
   src/Ritma.Api/              Minimal API uç noktaları, giriş (sayfa sunmaz)
   tests/Ritma.Core.Tests/
   tests/Ritma.Api.Tests/
@@ -53,7 +53,7 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde erken erişim
 
 ## Teknoloji
 
-- **Backend:** C# / .NET 10, ASP.NET Core Minimal API. NuGet'ten yalnızca şu test paketleri alınır: `xunit`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `Microsoft.AspNetCore.Mvc.Testing`. Uygulama kodunda dış paket kullanılmaz. Parola karması, çerezle giriş ve istek sınırlama ASP.NET Core'un kendi parçalarından gelir.
+- **Backend:** C# / .NET 10, ASP.NET Core Minimal API. NuGet'ten yalnızca şu test paketleri alınır: `xunit`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `Microsoft.AspNetCore.Mvc.Testing`. Uygulama kodunda tek dış paket `Npgsql`'dir (PostgreSQL sürücüsü, yalnızca `Ritma.Infrastructure`'da); EF Core, Dapper vb. kullanılmaz. Parola karması, çerezle giriş ve istek sınırlama ASP.NET Core'un kendi parçalarından gelir.
 - **Frontend sunucusu:** C# / .NET 10, ASP.NET Core. Proxy `HttpClient` ile yazılmıştır (YARP vb. yok). Hiçbir backend projesine referans vermez. Test projesi backend'dekiyle aynı dört paketi aynı sürümlerle kullanır.
 - **Frontend sayfaları:** yalnızca HTML, CSS ve JavaScript. Panel ve danışan sayfalarında ES modülleri (`<script type="module">`) kullanılır, çünkü bu sayfalar sunucu üzerinden açılır.
 - Yazı tipleri Google Fonts'tan gelir: başlıklarda Fraunces, metinlerde Inter.
@@ -62,6 +62,7 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde erken erişim
 
 - **Sunucular (iki terminal):** `dotnet run --project backend/src/Ritma.Api` (API, 5028) ve `dotnet run --project frontend/src/Ritma.Frontend` (sayfalar, 5030). Uygulama `http://localhost:5030` adresinden açılır, frontend `/api` isteklerini API'ye iletir. API'nin kendi adresinde sayfalar 404 döner.
 - **Zorunlu adres ayarları:** API'de `Frontend:BaseUrl`, frontend'de `Api:BaseUrl`. Development değerleri `appsettings.Development.json` içindedir. Değer `http`/`https` ile başlayan bir kök adres olmalıdır (yol, sorgu, `#` ya da kullanıcı bilgisi olmaz; sondaki `/` kabul edilir). Eksik ya da geçersizse uygulama, hangi ayarın sorunlu olduğunu söyleyen bir hatayla başlamaz.
+- **Gizli değerler (`.env`):** Development'ta API, `ConnectionStrings__Ritma` gibi gizli değerleri `.env` dosyasından okur (`Configuration/DotEnvFile.cs`). Dosya API klasöründen üst klasörlere doğru aranır, ilk bulunan kullanılır. Aynı ad ortam değişkeni olarak verilmişse ortam değişkeni geçerlidir. Testing ve Production'da okunmaz. Şablon: `backend/.env.example`.
 - **Demo hesabı** (yalnızca Development ortamında yüklenir): `demo@ritma.local` / `demo1234`. Rezervasyon linki: `/r/demo-danisman`.
 - **Backend testleri:** `dotnet test backend/Ritma.sln`.
 - **Frontend testleri:** `dotnet test frontend/Ritma.Frontend.sln`.
@@ -92,6 +93,7 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde erken erişim
 - Bir sağlayıcı yalnızca kendi verisini görebilir. Aynı saate iki randevu yazılamaz. İptal linkleri tahmin edilemez olmalıdır.
 - Tarih ve saatler İstanbul'a göre yorumlanır: backend'de `RitmaTime` ve `TimeProvider` (`DateTime.Now` değil), sayfalarda `shared/dates.js` kullanılır. API'ye gönderilen tarih-saatte ofset zorunludur (ör. `+03:00`).
 - Randevu çakışma kontrolü ve kayıt aynı `IProviderLock` kilidi içinde yapılır.
+- **Veritabanı şeması:** tablolar `Ritma.Infrastructure/Postgres/Migrations/NNN_aciklama.sql` betikleriyle kurulur (gömülü kaynak). API açılışta bağlantı varsa `SELECT 1` çalıştırır, sonra `schema_migrations`'ta kaydı olmayan betikleri tek işlemde sırayla çalıştırır; sonuç `Ritma.Database` loguna yazılır. **Çalışmış bir betik değiştirilmez**, değişiklik yeni numaralı betikle yapılır. Bağlantı hatası loglarında yalnızca `DatabaseErrors`'ın sabit nedenleri yazılır; istisna nesnesi ve mesajı loga verilmez (Npgsql mesajları sunucu adı ve parola içerebilir).
 - Servisler `Result<T>` döner; API hataları `Problems` ile `{ title, status, errors?, detail? }` biçiminde verilir. İstekteki tarih ve saatler metin olarak alınıp `InputParsing` ile ayrıştırılır.
 - `/api` altındaki POST/PUT istekleri gövde boş olsa da JSON olmalıdır, yoksa 415 döner (CSRF koruması). Sayfalarda istekler `shared/api.js` ile yapılır.
 - Kayıt, giriş ve linkten randevu alma IP başına ortak bir istek sınırına tabidir (`RateLimiting:PermitPerMinute`: varsayılan 10, Development'ta 120); aşılırsa 429 döner.
@@ -130,5 +132,5 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde erken erişim
 
 - Frontend'de HTML, CSS ve JavaScript dışında bir şey kullanılmaz: React, Vue, Tailwind, Bootstrap, jQuery, TypeScript, Sass gibi kütüphane, çerçeve veya dil eklenmez.
 - npm, `package.json`, derleme araçları (Vite, Webpack vb.) eklenmez.
-- Backend'de ve frontend sunucusunda yukarıda listelenen test paketleri dışında NuGet paketi eklenmez.
+- Backend'de ve frontend sunucusunda yukarıda listelenen test paketleri ve `Ritma.Infrastructure`'daki `Npgsql` dışında NuGet paketi eklenmez.
 - Türkçe dosya adı kullanılmaz.

@@ -7,12 +7,25 @@ using Ritma.Api.Http;
 using Ritma.Core.Data;
 using Ritma.Core.Services;
 using Ritma.Infrastructure;
+using Ritma.Infrastructure.Postgres;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Gizli değerler (ör. ConnectionStrings__Ritma) Development'ta .env dosyasından gelir; ortam değişkeni önceliklidir.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Configuration.AddInMemoryCollection(
+        DotEnvFile.Load(builder.Environment.ContentRootPath, Environment.GetEnvironmentVariable)
+            .Select(pair => KeyValuePair.Create(pair.Key, (string?)pair.Value)));
+}
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(new FrontendLinks(BaseUrl.Read(builder.Configuration, "Frontend:BaseUrl")));
 builder.Services.AddRitmaInMemory();
+if (builder.Configuration.GetConnectionString("Ritma") is { } connectionString && !string.IsNullOrWhiteSpace(connectionString))
+{
+    builder.Services.AddRitmaPostgres(connectionString);
+}
 builder.Services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
 builder.Services.AddScoped<ProviderService>();
 builder.Services.AddScoped<ClientService>();
@@ -69,6 +82,8 @@ api.MapPublic();
 
 // Bilinmeyen API yolları HTML değil JSON 404 döner.
 api.MapFallback(() => Problems.Create(StatusCodes.Status404NotFound, Error.NotFoundTitle));
+
+await DatabaseStartup.RunAsync(app.Services, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Ritma.Database"));
 
 if (app.Environment.IsDevelopment())
 {
