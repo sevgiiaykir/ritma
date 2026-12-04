@@ -27,6 +27,9 @@ public static class DatabaseStartup
             }
 
             logger.LogInformation("Veritabanı bağlantısı başarılı.");
+
+            var count = await SchemaMigrator.ApplyAsync(dataSource, SchemaScripts.Load(), ct);
+            logger.LogInformation("Veritabanı şeması güncel ({Count} yeni betik çalıştı).", count);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {

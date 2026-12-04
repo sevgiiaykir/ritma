@@ -24,7 +24,7 @@ backend/
   Ritma.sln
   Ritma.http                  API'yi elle denemek için örnek istekler (doğrudan API'ye, 5028)
   src/Ritma.Core/             modeller ve iş kuralları; ASP.NET Core türü kullanmaz
-  src/Ritma.Infrastructure/   bellek içi depolar, demo verisi, PostgreSQL açılış kontrolü (Postgres/)
+  src/Ritma.Infrastructure/   bellek içi depolar, demo verisi, PostgreSQL açılış kontrolü ve SQL betikleri (Postgres/)
   src/Ritma.Api/              Minimal API uç noktaları, giriş (sayfa sunmaz)
   tests/Ritma.Core.Tests/
   tests/Ritma.Api.Tests/
@@ -93,6 +93,7 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde erken erişim
 - Bir sağlayıcı yalnızca kendi verisini görebilir. Aynı saate iki randevu yazılamaz. İptal linkleri tahmin edilemez olmalıdır.
 - Tarih ve saatler İstanbul'a göre yorumlanır: backend'de `RitmaTime` ve `TimeProvider` (`DateTime.Now` değil), sayfalarda `shared/dates.js` kullanılır. API'ye gönderilen tarih-saatte ofset zorunludur (ör. `+03:00`).
 - Randevu çakışma kontrolü ve kayıt aynı `IProviderLock` kilidi içinde yapılır.
+- **Veritabanı şeması:** tablolar `Ritma.Infrastructure/Postgres/Migrations/NNN_aciklama.sql` betikleriyle kurulur (gömülü kaynak). API açılışta bağlantı varsa `SELECT 1` çalıştırır, sonra `schema_migrations`'ta kaydı olmayan betikleri tek işlemde sırayla çalıştırır; sonuç `Ritma.Database` loguna yazılır. **Çalışmış bir betik değiştirilmez**, değişiklik yeni numaralı betikle yapılır. Bağlantı hatası loglarında yalnızca `DatabaseErrors`'ın sabit nedenleri yazılır; istisna nesnesi ve mesajı loga verilmez (Npgsql mesajları sunucu adı ve parola içerebilir).
 - Servisler `Result<T>` döner; API hataları `Problems` ile `{ title, status, errors?, detail? }` biçiminde verilir. İstekteki tarih ve saatler metin olarak alınıp `InputParsing` ile ayrıştırılır.
 - `/api` altındaki POST/PUT istekleri gövde boş olsa da JSON olmalıdır, yoksa 415 döner (CSRF koruması). Sayfalarda istekler `shared/api.js` ile yapılır.
 - Kayıt, giriş ve linkten randevu alma IP başına ortak bir istek sınırına tabidir (`RateLimiting:PermitPerMinute`: varsayılan 10, Development'ta 120); aşılırsa 429 döner.
