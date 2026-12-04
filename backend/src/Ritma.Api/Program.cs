@@ -10,6 +10,14 @@ using Ritma.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Gizli değerler (ör. ConnectionStrings__Ritma) Development'ta .env dosyasından gelir; ortam değişkeni önceliklidir.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Configuration.AddInMemoryCollection(
+        DotEnvFile.Load(builder.Environment.ContentRootPath, Environment.GetEnvironmentVariable)
+            .Select(pair => KeyValuePair.Create(pair.Key, (string?)pair.Value)));
+}
+
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(new FrontendLinks(BaseUrl.Read(builder.Configuration, "Frontend:BaseUrl")));
 builder.Services.AddRitmaInMemory();

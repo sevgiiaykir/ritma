@@ -62,6 +62,7 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde erken erişim
 
 - **Sunucular (iki terminal):** `dotnet run --project backend/src/Ritma.Api` (API, 5028) ve `dotnet run --project frontend/src/Ritma.Frontend` (sayfalar, 5030). Uygulama `http://localhost:5030` adresinden açılır, frontend `/api` isteklerini API'ye iletir. API'nin kendi adresinde sayfalar 404 döner.
 - **Zorunlu adres ayarları:** API'de `Frontend:BaseUrl`, frontend'de `Api:BaseUrl`. Development değerleri `appsettings.Development.json` içindedir. Değer `http`/`https` ile başlayan bir kök adres olmalıdır (yol, sorgu, `#` ya da kullanıcı bilgisi olmaz; sondaki `/` kabul edilir). Eksik ya da geçersizse uygulama, hangi ayarın sorunlu olduğunu söyleyen bir hatayla başlamaz.
+- **Gizli değerler (`.env`):** Development'ta API, `ConnectionStrings__Ritma` gibi gizli değerleri `.env` dosyasından okur (`Configuration/DotEnvFile.cs`). Dosya API klasöründen üst klasörlere doğru aranır, ilk bulunan kullanılır. Aynı ad ortam değişkeni olarak verilmişse ortam değişkeni geçerlidir. Testing ve Production'da okunmaz. Şablon: `backend/.env.example`.
 - **Demo hesabı** (yalnızca Development ortamında yüklenir): `demo@ritma.local` / `demo1234`. Rezervasyon linki: `/r/demo-danisman`.
 - **Backend testleri:** `dotnet test backend/Ritma.sln`.
 - **Frontend testleri:** `dotnet test frontend/Ritma.Frontend.sln`.
