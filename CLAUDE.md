@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Ritma; danışman, koç, eğitmen, diyetisyen gibi serbest çalışan hizmet sağlayıcılar için bir randevu ve müşteri takip sistemi. Projede üç parça var:
 
-- **Backend API** (`backend/`): sağlayıcı kaydı ve girişi, müşteriler, randevular, çalışma saatleri ve danışanın linkten randevu alıp iptal etmesi. Yalnızca `/api/...` yollarına cevap verir, sayfa sunmaz. Veriler şimdilik bellekte durur; sunucu yeniden başlayınca silinir.
+- **Backend API** (`backend/`): sağlayıcı kaydı ve girişi, müşteriler, randevular, çalışma saatleri ve danışanın linkten randevu alıp iptal etmesi. Yalnızca `/api/...` yollarına cevap verir, sayfa sunmaz. Veriler şimdilik bellekte durur; sunucu yeniden başlayınca silinir. PostgreSQL (Neon) bağlantısı ve tablolar hazırlanıyor, depolar henüz bellekte.
 - **Frontend** (`frontend/`): bütün sayfaları sunan ayrı bir .NET uygulaması (`Ritma.Frontend`). `/api` isteklerini kendi proxy'siyle API'ye iletir.
   - Tanıtım sayfası (`/`).
   - Sağlayıcı paneli (`/app/`): **Bugün**, **Müşteriler**, **Takvim** (haftalık ve aylık), **Ayarlar** sekmeleri. Giriş `/app/login.html`, kayıt `/app/register.html`; giriş yapılmadan `/app/` açılırsa giriş sayfasına yönlendirir.
@@ -24,7 +24,7 @@ backend/
   Ritma.sln
   Ritma.http                  API'yi elle denemek için örnek istekler (doğrudan API'ye, 5028)
   src/Ritma.Core/             modeller ve iş kuralları; ASP.NET Core türü kullanmaz
-  src/Ritma.Infrastructure/   bellek içi depolar, demo verisi
+  src/Ritma.Infrastructure/   bellek içi depolar, demo verisi, PostgreSQL açılış kontrolü (Postgres/)
   src/Ritma.Api/              Minimal API uç noktaları, giriş (sayfa sunmaz)
   tests/Ritma.Core.Tests/
   tests/Ritma.Api.Tests/
@@ -53,7 +53,7 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde erken erişim
 
 ## Teknoloji
 
-- **Backend:** C# / .NET 10, ASP.NET Core Minimal API. NuGet'ten yalnızca şu test paketleri alınır: `xunit`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `Microsoft.AspNetCore.Mvc.Testing`. Uygulama kodunda dış paket kullanılmaz. Parola karması, çerezle giriş ve istek sınırlama ASP.NET Core'un kendi parçalarından gelir.
+- **Backend:** C# / .NET 10, ASP.NET Core Minimal API. NuGet'ten yalnızca şu test paketleri alınır: `xunit`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `Microsoft.AspNetCore.Mvc.Testing`. Uygulama kodunda tek dış paket `Npgsql`'dir (PostgreSQL sürücüsü, yalnızca `Ritma.Infrastructure`'da); EF Core, Dapper vb. kullanılmaz. Parola karması, çerezle giriş ve istek sınırlama ASP.NET Core'un kendi parçalarından gelir.
 - **Frontend sunucusu:** C# / .NET 10, ASP.NET Core. Proxy `HttpClient` ile yazılmıştır (YARP vb. yok). Hiçbir backend projesine referans vermez. Test projesi backend'dekiyle aynı dört paketi aynı sürümlerle kullanır.
 - **Frontend sayfaları:** yalnızca HTML, CSS ve JavaScript. Panel ve danışan sayfalarında ES modülleri (`<script type="module">`) kullanılır, çünkü bu sayfalar sunucu üzerinden açılır.
 - Yazı tipleri Google Fonts'tan gelir: başlıklarda Fraunces, metinlerde Inter.
@@ -131,5 +131,5 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde erken erişim
 
 - Frontend'de HTML, CSS ve JavaScript dışında bir şey kullanılmaz: React, Vue, Tailwind, Bootstrap, jQuery, TypeScript, Sass gibi kütüphane, çerçeve veya dil eklenmez.
 - npm, `package.json`, derleme araçları (Vite, Webpack vb.) eklenmez.
-- Backend'de ve frontend sunucusunda yukarıda listelenen test paketleri dışında NuGet paketi eklenmez.
+- Backend'de ve frontend sunucusunda yukarıda listelenen test paketleri ve `Ritma.Infrastructure`'daki `Npgsql` dışında NuGet paketi eklenmez.
 - Türkçe dosya adı kullanılmaz.
