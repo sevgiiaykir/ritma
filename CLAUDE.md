@@ -119,6 +119,7 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde erken erişim
 
 - Kullanıcı açıkça onay vermeden hiçbir branch üzerinde commit, push, merge yapılmaz ve PR açılmaz. Onay her işlem için ayrı alınır; bir kez verilen onay sonrakileri kapsamaz.
 - Bu kural Superpowers planları ve becerileri (writing-plans, executing-plans, subagent-driven-development, finishing-a-development-branch vb.) için de geçerlidir. Planda "Commit" adımı olsa bile kullanıcıya sorulmadan commit atılmaz.
+- "Merge et" isteği PR demektir: PR sayfası açılır, PR'ı kullanıcı oluşturup merge eder. Main'e doğrudan push yalnızca kullanıcı açıkça "doğrudan merge" derse yapılır.
 - `gh` kurulu değil. PR için `https://github.com/sevgiiaykir/ritma/compare/main...<dal>?quick_pull=1&title=…&body=…` adresi tarayıcıda açılır, PR'ı kullanıcı oluşturur. Bu da ayrı onayla yapılır. Açıklama PowerShell'de dosyadan UTF-8 okunur, başlık ve açıklama `[uri]::EscapeDataString` ile kodlanır, adres `Start-Process` ile açılır. Başlıktaki Türkçe karakterler `[char]0x…` ile yazılır. Adres 8.000 karakteri geçerse açılmaz, açıklama kısaltılır (bu sınır bir önlemdir, test edilmedi).
 
 ## Bilinen sorunlar
@@ -129,6 +130,7 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde erken erişim
 ## Yasaklar
 
 - **Claude `.env` dosyasını okumaz, değiştirmez, içeriğini komutla göstermez.** Gizli değerler (ör. veritabanı bağlantısı) yalnızca kullanıcıdadır. Gereken değişkenler `.env.example` içinde örnek değerle tutulur; bu dosya okunabilir ve depoya eklenir. Kural `.claude/settings.json` (Read/Edit yasakları) ve `.claude/hooks/block-env-read.sh` (Bash/PowerShell komutları) ile uygulanır; bu yasaklar gevşetilmez. Bir değerin doğru girildiğini görmek gerekirse kullanıcıdan uygulamayı çalıştırıp sonucu söylemesi istenir.
+  - Kanca metne bakar: komut satırında (commit mesajı, `grep` deseni, not dahil) `.env` geçerse komut durur. Böyle metinlerde "gizli değer dosyası" denir ya da metin önce dosyaya yazılır. Arama için Grep/Glob araçları kullanılır (Glob, git'in yok saydığı `.env`'i listelemez). Kancayı atlatmaya çalışılmaz (ör. adı parçalayarak yazmak); otomatik mod bunu engeller.
 
 - Frontend'de HTML, CSS ve JavaScript dışında bir şey kullanılmaz: React, Vue, Tailwind, Bootstrap, jQuery, TypeScript, Sass gibi kütüphane, çerçeve veya dil eklenmez.
 - npm, `package.json`, derleme araçları (Vite, Webpack vb.) eklenmez.
