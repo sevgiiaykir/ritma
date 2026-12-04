@@ -14,3 +14,4 @@ desktop.ini
 # Ortam ve gizli değerler
 .env
 .env.*
+!.env.example

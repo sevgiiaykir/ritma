@@ -126,6 +126,8 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde erken erişim
 
 ## Yasaklar
 
+- **Claude `.env` dosyasını okumaz, değiştirmez, içeriğini komutla göstermez.** Gizli değerler (ör. veritabanı bağlantısı) yalnızca kullanıcıdadır. Gereken değişkenler `.env.example` içinde örnek değerle tutulur; bu dosya okunabilir ve depoya eklenir. Kural `.claude/settings.json` (Read/Edit yasakları) ve `.claude/hooks/block-env-read.sh` (Bash/PowerShell komutları) ile uygulanır; bu yasaklar gevşetilmez. Bir değerin doğru girildiğini görmek gerekirse kullanıcıdan uygulamayı çalıştırıp sonucu söylemesi istenir.
+
 - Frontend'de HTML, CSS ve JavaScript dışında bir şey kullanılmaz: React, Vue, Tailwind, Bootstrap, jQuery, TypeScript, Sass gibi kütüphane, çerçeve veya dil eklenmez.
 - npm, `package.json`, derleme araçları (Vite, Webpack vb.) eklenmez.
 - Backend'de ve frontend sunucusunda yukarıda listelenen test paketleri dışında NuGet paketi eklenmez.
