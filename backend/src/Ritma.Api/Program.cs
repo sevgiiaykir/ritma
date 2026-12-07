@@ -9,6 +9,13 @@ using Ritma.Core.Services;
 using Ritma.Infrastructure;
 using Ritma.Infrastructure.Postgres;
 
+// Demo verisini sıfırlama yalnızca komut satırından açıkça istenir: --reset-demo-data (testler --Demo:ResetData=true).
+// Ortam değişkeni ya da gizli değer dosyası bunu tetikleyemez. Değersiz bayrak ayar olarak okunamadığı için çıkarılır.
+const string ResetDemoFlag = "--reset-demo-data";
+var resetDemo = args.Contains(ResetDemoFlag);
+args = args.Where(a => a != ResetDemoFlag).ToArray();
+resetDemo |= new ConfigurationBuilder().AddCommandLine(args).Build().GetValue<bool>("Demo:ResetData");
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Gizli değerler (ör. ConnectionStrings__Ritma) Development'ta .env dosyasından gelir. Ortam değişkeni ya da
@@ -88,11 +95,24 @@ api.MapPublic();
 // Bilinmeyen API yolları HTML değil JSON 404 döner.
 api.MapFallback(() => Problems.Create(StatusCodes.Status404NotFound, Error.NotFoundTitle));
 
+// Sıfırlama yalnızca Development'ta ve veritabanı modunda yapılır; aksi hâlde API hiçbir şey yapmadan başlamaz.
+if (resetDemo && (!app.Environment.IsDevelopment() || app.Services.GetService<PostgresMarker>() is null))
+{
+    throw new InvalidOperationException("Demo verisi yalnızca Development ortamında ve veritabanı bağlantısıyla sıfırlanabilir.");
+}
+
 await DatabaseStartup.RunAsync(app.Services, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Ritma.Database"));
 
 if (app.Environment.IsDevelopment())
 {
-    await DemoSeeder.SeedAsync(app.Services);
+    if (resetDemo)
+    {
+        await DemoSeeder.ResetAsync(app.Services, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Ritma.Demo"));
+    }
+    else
+    {
+        await DemoSeeder.SeedAsync(app.Services);
+    }
 }
 
 app.Run();

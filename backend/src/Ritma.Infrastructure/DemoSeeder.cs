@@ -1,4 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using Ritma.Core.Data;
+using Ritma.Infrastructure.Postgres;
 using Ritma.Core;
 using Ritma.Core.Model;
 using Ritma.Core.Services;
@@ -7,7 +11,7 @@ namespace Ritma.Infrastructure;
 
 /// <summary>
 /// Geliştirme ortamında denemek için hazır hesap: demo@ritma.local / demo1234.
-/// Veriler bellekte olduğu için sunucu her başladığında yeniden kurulur.
+/// Hesap yoksa kurulur, varsa korunur (bellek modunda veriler her açılışta boş olduğu için her seferinde kurulur).
 /// </summary>
 public static class DemoSeeder
 {
@@ -46,22 +50,51 @@ public static class DemoSeeder
         (13, 11, 0, 50, 6, null),
     ];
 
+    /// <summary>Demo hesabı yoksa hesabı ve verilerini kurar; varsa hiçbir şeye dokunmaz.</summary>
     public static async Task SeedAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
         var sp = scope.ServiceProvider;
-        var providers = sp.GetRequiredService<ProviderService>();
-        var clients = sp.GetRequiredService<ClientService>();
-        var appointments = sp.GetRequiredService<AppointmentService>();
-        var clock = sp.GetRequiredService<TimeProvider>();
-
-        var registered = await providers.RegisterAsync(Email, Password, "Demo Danışman");
-        if (!registered.IsSuccess)
+        if (await sp.GetRequiredService<IProviderStore>().FindByEmailAsync(Email) is not null)
         {
             return;
         }
 
-        var providerId = registered.Value!.Id;
+        var registered = await sp.GetRequiredService<ProviderService>().RegisterAsync(Email, Password, "Demo Danışman");
+        if (registered.IsSuccess)
+        {
+            await SeedDataAsync(sp, registered.Value!.Id);
+        }
+    }
+
+    /// <summary>
+    /// Yalnızca veritabanı modunda, açıkça istenince (--reset-demo-data): demo hesabının müşteri ve randevularını
+    /// silip bugüne göre yeniden kurar. Hesap kaydı ve oturumlar korunur; diğer hesaplara dokunulmaz.
+    /// </summary>
+    public static async Task ResetAsync(IServiceProvider services, ILogger logger)
+    {
+        using var scope = services.CreateScope();
+        var sp = scope.ServiceProvider;
+        var demo = await sp.GetRequiredService<IProviderStore>().FindByEmailAsync(Email);
+        if (demo is null)
+        {
+            await SeedAsync(services);
+            logger.LogInformation("Demo hesabı yoktu; yeniden kuruldu.");
+            return;
+        }
+
+        var (clients, appointments) = await PostgresDemoReset.DeleteDataAsync(sp.GetRequiredService<NpgsqlDataSource>(), demo.Id);
+        await SeedDataAsync(sp, demo.Id);
+        logger.LogInformation(
+            "Demo verisi sıfırlandı: {Clients} müşteri ve {Appointments} randevu silinip yeniden kuruldu.", clients, appointments);
+    }
+
+    private static async Task SeedDataAsync(IServiceProvider sp, Guid providerId)
+    {
+        var clients = sp.GetRequiredService<ClientService>();
+        var appointments = sp.GetRequiredService<AppointmentService>();
+        var clock = sp.GetRequiredService<TimeProvider>();
+
         var clientIds = new List<Guid>();
         foreach (var c in Clients)
         {
