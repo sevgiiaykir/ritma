@@ -40,7 +40,11 @@ public sealed class AppointmentService(
                 CancelToken = SchedulingHelpers.NewCancelToken(),
                 CreatedAt = clock.GetUtcNow(),
             };
-            await appointments.AddAsync(appointment);
+            if (await SchedulingHelpers.SaveAsync(() => appointments.AddAsync(appointment), appointments, clients, appointment) is { } saveError)
+            {
+                return saveError;
+            }
+
             return Result<Appointment>.Ok(appointment);
         }
     }
@@ -79,7 +83,11 @@ public sealed class AppointmentService(
             appointment.ClientId = clientId;
             appointment.Start = RitmaTime.ToLocal(start);
             appointment.End = RitmaTime.ToLocal(end);
-            await appointments.UpdateAsync(appointment);
+            if (await SchedulingHelpers.SaveAsync(() => appointments.UpdateAsync(appointment), appointments, clients, appointment) is { } saveError)
+            {
+                return saveError;
+            }
+
             return Result<Appointment>.Ok(appointment);
         }
     }
@@ -107,7 +115,11 @@ public sealed class AppointmentService(
                 appointment.CancelledBy = CancelledBy.Provider;
             }
 
-            await appointments.UpdateAsync(appointment);
+            if (await SchedulingHelpers.SaveAsync(() => appointments.UpdateAsync(appointment), appointments, clients, appointment) is { } saveError)
+            {
+                return saveError;
+            }
+
             return Result<Appointment>.Ok(appointment);
         }
     }
