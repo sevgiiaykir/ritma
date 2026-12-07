@@ -19,7 +19,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Postgres\Migrations\*.sql" LogicalName="Migrations/%(Filename)%(Extension)" />
+    <!-- Şema betikleri backend/src/db/migrations altında durur ve uygulamaya gömülür. -->
+    <EmbeddedResource Include="..\db\migrations\*.sql" LogicalName="Migrations/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
