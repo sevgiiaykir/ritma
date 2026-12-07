@@ -24,7 +24,7 @@ public static class TestDatabase
 
     /// <summary>Kullanılabilir test bağlantısı; yoksa ya da reddedildiyse nedeniyle fırlatır.</summary>
     public static string ConnectionString =>
-        Settings.ConnectionString ?? throw new InvalidOperationException(Settings.Refusal ?? Settings.SkipReason);
+        Settings.Require();
 
     /// <summary>Ritma tablolarını silip betikleri baştan çalıştırır ve test veritabanının veri kaynağını döner.</summary>
     public static async Task<NpgsqlDataSource> ResetAsync()
@@ -54,6 +54,10 @@ public static class TestDatabase
 public sealed record TestDatabaseSettings(string? ConnectionString, string? SkipReason, string? Refusal)
 {
     public const string Disabled = "-";
+
+    /// <summary>Kullanılabilir bağlantıyı döner; yoksa ya da reddedildiyse nedeniyle fırlatır (bağlanmaz).</summary>
+    public string Require() =>
+        ConnectionString ?? throw new InvalidOperationException(Refusal ?? SkipReason);
 
     public static TestDatabaseSettings Resolve(string? testValue, string? developmentValue)
     {
@@ -123,3 +127,6 @@ public sealed class PostgresFactAttribute : FactAttribute
 /// <summary>Bütün PostgreSQL testleri aynı veritabanını kullandığı için sırayla çalışır.</summary>
 [CollectionDefinition("Postgres", DisableParallelization = true)]
 public sealed class PostgresCollection;
+
+/// <summary>Test sunucusu güvenlik kuralı yüzünden başlatılmadı (veritabanı seçimi onaylı değil).</summary>
+public sealed class TestDatabaseRefusedException(string message) : InvalidOperationException(message);

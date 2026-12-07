@@ -110,6 +110,9 @@ public class DatabaseStartupTests
     {
         protected override string DatabaseConnectionString => connectionString ?? "";
 
+        // Bu testlerin adresleri çözülemez ya da biçimi bozuktur; gerçek bir veritabanına ulaşılamaz.
+        protected override bool UsesUnreachableDatabase => true;
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             base.ConfigureWebHost(builder);
