@@ -5,8 +5,8 @@ using Npgsql;
 namespace Ritma.Infrastructure.Postgres;
 
 /// <summary>
-/// Açılışta veritabanına bağlanmayı dener ve sonucu loglar. Hiçbir zaman fırlatmaz:
-/// depolar henüz bellekte olduğu için bağlantı kurulamasa da API açılır.
+/// Açılışta veritabanına bağlanır ve şema betiklerini çalıştırır. Bağlantı değeri verildiği hâlde bu
+/// başarısız olursa nedeni loglar ve <see cref="DatabaseStartupException"/> fırlatır: veriler sessizce belleğe düşmez.
 /// </summary>
 public static class DatabaseStartup
 {
@@ -33,8 +33,10 @@ public static class DatabaseStartup
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            // İstisna nesnesi loga verilmez: mesajı ve yığını gizli değer içerebilir.
-            logger.LogWarning("Veritabanına bağlanılamadı: {Reason}", DatabaseErrors.Describe(ex));
+            // İstisna nesnesi loga ve yeni istisnaya verilmez: mesajı ve yığını gizli değer içerebilir.
+            var failure = new DatabaseStartupException(DatabaseErrors.Describe(ex));
+            logger.LogError("{Message}", failure.Message);
+            throw failure;
         }
     }
 }

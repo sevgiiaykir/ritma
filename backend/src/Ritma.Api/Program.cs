@@ -21,10 +21,13 @@ if (builder.Environment.IsDevelopment())
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(new FrontendLinks(BaseUrl.Read(builder.Configuration, "Frontend:BaseUrl")));
-builder.Services.AddRitmaInMemory();
 if (builder.Configuration.GetConnectionString("Ritma") is { } connectionString && !string.IsNullOrWhiteSpace(connectionString))
 {
     builder.Services.AddRitmaPostgres(connectionString);
+}
+else
+{
+    builder.Services.AddRitmaInMemory();
 }
 builder.Services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
 builder.Services.AddScoped<ProviderService>();
@@ -49,7 +52,7 @@ builder.Services
         o.Events.OnRedirectToLogin = ctx => Problems.WriteAsync(ctx.HttpContext, StatusCodes.Status401Unauthorized, "Oturum açmanız gerekiyor.");
         o.Events.OnRedirectToAccessDenied = ctx => Problems.WriteAsync(ctx.HttpContext, StatusCodes.Status403Forbidden, "Bu işlem için yetkiniz yok.");
 
-        // Veriler bellekte: sunucu yeniden başlayınca hesap silinir, eski çerez geçersiz sayılır.
+        // Hesap artık yoksa (bellek modunda sunucu yeniden başladıysa ya da hesap silindiyse) eski çerez geçersiz sayılır.
         o.Events.OnValidatePrincipal = async ctx =>
         {
             var store = ctx.HttpContext.RequestServices.GetRequiredService<IProviderStore>();
