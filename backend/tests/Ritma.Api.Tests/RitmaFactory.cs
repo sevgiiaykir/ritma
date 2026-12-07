@@ -20,9 +20,16 @@ public class RitmaFactory : WebApplicationFactory<Program>
     /// <summary>Boşsa ayar hiç verilmez.</summary>
     protected virtual string? FrontendBaseUrl => "https://frontend.test/";
 
+    /// <summary>
+    /// Her zaman açıkça verilir: boş değer bellek modudur. Böylece Development ortamındaki testler gizli değer
+    /// dosyasındaki geliştirme veritabanına asla bağlanmaz. Veritabanı testleri yalnızca test veritabanını verir.
+    /// </summary>
+    protected virtual string DatabaseConnectionString => "";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(Environment);
+        builder.UseSetting("ConnectionStrings:Ritma", DatabaseConnectionString);
         builder.UseSetting("RateLimiting:PermitPerMinute", PermitPerMinute.ToString());
         if (!string.IsNullOrEmpty(FrontendBaseUrl))
         {

@@ -1,16 +1,12 @@
 using System.Net;
-using Microsoft.AspNetCore.Hosting;
 
 namespace Ritma.Api.Tests.Postgres;
 
 /// <summary>"Testing" ortamında, verileri test veritabanında tutan API.</summary>
 public class PostgresFactory : RitmaFactory
 {
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
-    {
-        base.ConfigureWebHost(builder);
-        builder.UseSetting("ConnectionStrings:Ritma", TestDatabase.ConnectionString);
-    }
+    protected override string DatabaseConnectionString =>
+        TestDatabase.ConnectionString;
 }
 
 [Collection("Postgres")]

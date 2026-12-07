@@ -11,11 +11,13 @@ using Ritma.Infrastructure.Postgres;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Gizli değerler (ör. ConnectionStrings__Ritma) Development'ta .env dosyasından gelir; ortam değişkeni önceliklidir.
+// Gizli değerler (ör. ConnectionStrings__Ritma) Development'ta .env dosyasından gelir. Ortam değişkeni ya da
+// başka bir yoldan (ör. komut satırı, testler) zaten verilmiş bir ayar önceliklidir; boş değer de "verilmiş" sayılır.
 if (builder.Environment.IsDevelopment())
 {
     builder.Configuration.AddInMemoryCollection(
         DotEnvFile.Load(builder.Environment.ContentRootPath, Environment.GetEnvironmentVariable)
+            .Where(pair => builder.Configuration[pair.Key] is null)
             .Select(pair => KeyValuePair.Create(pair.Key, (string?)pair.Value)));
 }
 

@@ -1,4 +1,8 @@
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
+using Ritma.Core.Data;
+using Ritma.Infrastructure.InMemory;
+using Ritma.Infrastructure.Postgres;
 
 namespace Ritma.Api.Tests;
 
@@ -12,6 +16,16 @@ public class DemoSeedTests : IClassFixture<DevelopmentFactory>
     private readonly DevelopmentFactory _factory;
 
     public DemoSeedTests(DevelopmentFactory factory) => _factory = factory;
+
+    [Fact]
+    public void DevelopmentFactory_NeverUsesDevelopmentDatabase()
+    {
+        // Development ortamı gizli değer dosyasını okur; testler oradaki geliştirme veritabanına asla bağlanmamalı.
+        _factory.CreateClient();
+
+        Assert.Null(_factory.Services.GetService<PostgresMarker>());
+        Assert.IsType<InMemoryProviderStore>(_factory.Services.GetRequiredService<IProviderStore>());
+    }
 
     [Fact]
     public async Task Seed_InDevelopment_DemoLoginWorks_TodayHas3Plus()

@@ -108,14 +108,11 @@ public class DatabaseStartupTests
 
     private sealed class DatabaseFactory(string? connectionString, LogCapture logs) : RitmaFactory
     {
+        protected override string DatabaseConnectionString => connectionString ?? "";
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             base.ConfigureWebHost(builder);
-            if (connectionString is not null)
-            {
-                builder.UseSetting("ConnectionStrings:Ritma", connectionString);
-            }
-
             builder.ConfigureLogging(l => l.AddProvider(logs));
         }
     }
