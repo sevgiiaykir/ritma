@@ -19,13 +19,18 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// PostgreSQL veri kaynağını kaydeder. Kaynak ilk kullanımda oluşturulur; böylece biçimi
-    /// bozuk bir bağlantı değeri açılışı çökertmez, DatabaseStartup tarafından yakalanır.
+    /// Verileri PostgreSQL'de tutan depoları kaydeder. Veri kaynağı ilk kullanımda oluşturulur; böylece biçimi
+    /// bozuk bir bağlantı değeri DatabaseStartup tarafından yakalanıp Türkçe nedeniyle bildirilir.
+    /// Kilit süreç içidir (tek API sunucusu); çakışan kayıtları veritabanı kuralı da reddeder.
     /// </summary>
     public static IServiceCollection AddRitmaPostgres(this IServiceCollection services, string connectionString)
     {
         services.AddSingleton<PostgresMarker>();
         services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
+        services.AddSingleton<IProviderStore, PostgresProviderStore>();
+        services.AddSingleton<IClientStore, PostgresClientStore>();
+        services.AddSingleton<IAppointmentStore, PostgresAppointmentStore>();
+        services.AddSingleton<IProviderLock, InMemoryProviderLock>();
         return services;
     }
 }

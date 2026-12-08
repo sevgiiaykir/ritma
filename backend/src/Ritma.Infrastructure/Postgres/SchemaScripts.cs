@@ -3,7 +3,7 @@ namespace Ritma.Infrastructure.Postgres;
 public sealed record SchemaScript(string Id, string Sql);
 
 /// <summary>
-/// Postgres/Migrations altındaki numaralı SQL betikleri (gömülü kaynak). Çalışmış bir betik değiştirilmez;
+/// backend/src/db/migrations altındaki numaralı SQL betikleri (gömülü kaynak). Çalışmış bir betik değiştirilmez;
 /// değişiklik yeni numaralı betikle yapılır.
 /// </summary>
 public static class SchemaScripts

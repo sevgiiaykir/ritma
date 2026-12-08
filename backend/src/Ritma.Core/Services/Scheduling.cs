@@ -34,6 +34,26 @@ internal static class SchedulingHelpers
             && AppointmentRules.Overlaps(start, end, a.Start, a.End));
     }
 
+    /// <summary>
+    /// Randevuyu kaydeder. Depo, aynı anda yazılmış çakışan bir randevu yüzünden reddederse bugünkü
+    /// çakışma hatasını döner (çakışan randevu bulunursa ayrıntısıyla); başarılıysa null.
+    /// </summary>
+    public static async Task<Error?> SaveAsync(
+        Func<Task> save, IAppointmentStore appointments, IClientStore clients, Appointment appointment)
+    {
+        try
+        {
+            await save();
+            return null;
+        }
+        catch (StoreConflictException ex) when (ex.Conflict == StoreConflict.AppointmentOverlap)
+        {
+            var conflict = await FindConflictAsync(
+                appointments, appointment.ProviderId, appointment.Start, appointment.End, appointment.Id);
+            return conflict is null ? Error.Conflict(ConflictTitle) : await ConflictErrorAsync(clients, conflict);
+        }
+    }
+
     public static async Task<Error> ConflictErrorAsync(IClientStore clients, Appointment conflicting)
     {
         var client = await clients.FindAsync(conflicting.ProviderId, conflicting.ClientId);

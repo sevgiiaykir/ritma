@@ -1,7 +1,9 @@
-using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Ritma.Core.Data;
+using Ritma.Infrastructure.InMemory;
 using Ritma.Infrastructure.Postgres;
 
 namespace Ritma.Api.Tests;
@@ -58,29 +60,62 @@ public class DatabaseStartupTests
         "Veritabanına bağlanılamadı: sunucuya ulaşılamadı")]
     [InlineData("postgresql://gizli-kullanici:gizli-parola@gizli-sunucu.invalid/ritma",
         "Veritabanına bağlanılamadı: bağlantı değeri biçimi geçersiz (Host=…;Database=… biçimi beklenir)")]
-    public async Task Startup_BadConnectionString_DoesNotLeakSecrets(string connectionString, string expected)
+    public void Startup_BadConnectionString_StopsWithoutLeakingSecrets(string connectionString, string expected)
     {
         var logs = new LogCapture();
         using var factory = new DatabaseFactory(connectionString, logs);
-        var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/public/providers/yok");
+        var thrown = Record.Exception(() => factory.CreateClient());
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Contains(logs.Entries, e => e.Category == Category && e.Level == LogLevel.Warning && e.Message == expected);
+        var failure = FindStartupFailure(thrown);
+        Assert.Equal(expected, failure.Message);
+        Assert.Null(failure.InnerException);
+        Assert.Contains(logs.Entries, e => e.Category == Category && e.Level == LogLevel.Error && e.Message == expected);
         Assert.DoesNotContain(logs.Entries, e => e.Message.Contains("gizli", StringComparison.OrdinalIgnoreCase));
+        for (var ex = thrown; ex is not null; ex = ex.InnerException)
+        {
+            Assert.DoesNotContain("gizli", ex.Message, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void NoConnectionString_UsesInMemoryStores()
+    {
+        using var factory = new DatabaseFactory(null, new LogCapture());
+
+        var store = factory.Services.GetRequiredService<IProviderStore>();
+
+        Assert.IsType<InMemoryProviderStore>(store);
+    }
+
+    private static DatabaseStartupException FindStartupFailure(Exception? thrown)
+    {
+        for (var ex = thrown; ex is not null; ex = ex.InnerException)
+        {
+            if (ex is DatabaseStartupException failure)
+            {
+                return failure;
+            }
+
+            if (ex is AggregateException aggregate && aggregate.InnerExceptions.OfType<DatabaseStartupException>().FirstOrDefault() is { } inner)
+            {
+                return inner;
+            }
+        }
+
+        throw new Xunit.Sdk.XunitException($"API açılışı DatabaseStartupException ile durmadı: {thrown?.GetType().Name ?? "istisna yok"}");
     }
 
     private sealed class DatabaseFactory(string? connectionString, LogCapture logs) : RitmaFactory
     {
+        protected override string DatabaseConnectionString => connectionString ?? "";
+
+        // Bu testlerin adresleri çözülemez ya da biçimi bozuktur; gerçek bir veritabanına ulaşılamaz.
+        protected override bool UsesUnreachableDatabase => true;
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             base.ConfigureWebHost(builder);
-            if (connectionString is not null)
-            {
-                builder.UseSetting("ConnectionStrings:Ritma", connectionString);
-            }
-
             builder.ConfigureLogging(l => l.AddProvider(logs));
         }
     }

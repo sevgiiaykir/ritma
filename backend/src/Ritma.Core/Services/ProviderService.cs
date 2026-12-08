@@ -9,6 +9,8 @@ public sealed class ProviderService(IProviderStore providers, IPasswordHasher ha
     public const int MinPasswordLength = 8;
     public const int MinSessionMinutes = 10;
     public const int MaxSessionMinutes = 240;
+    private const int MaxSlugAttempts = 5;
+    private const string DuplicateEmailTitle = "Bu e-posta ile kayıtlı bir hesap var.";
 
     // Aynı e-posta ya da slug ile eşzamanlı iki kaydı önler.
     private static readonly SemaphoreSlim RegistrationLock = new(1, 1);
@@ -44,27 +46,46 @@ public sealed class ProviderService(IProviderStore providers, IPasswordHasher ha
         {
             if (await providers.FindByEmailAsync(email) is not null)
             {
-                return Error.Conflict("Bu e-posta ile kayıtlı bir hesap var.");
+                return Error.Conflict(DuplicateEmailTitle);
             }
 
             var baseSlug = SlugGenerator.FromName(displayName);
-            var slug = baseSlug;
-            for (var n = 2; await providers.SlugExistsAsync(slug); n++)
-            {
-                slug = $"{baseSlug}-{n}";
-            }
-
             var provider = new Provider
             {
                 Id = Guid.NewGuid(),
                 Email = email,
                 DisplayName = displayName,
                 PasswordHash = hasher.Hash(password!),
-                Slug = slug,
                 CreatedAt = clock.GetUtcNow(),
             };
-            await providers.AddAsync(provider);
-            return Result<Provider>.Ok(provider);
+
+            // Kilit tek sunucuda yeterli; depo yine de aynı anda alınmış bir e-posta ya da slug'ı reddedebilir.
+            var n = 1;
+            for (var attempt = 1; attempt <= MaxSlugAttempts; attempt++)
+            {
+                provider.Slug = n == 1 ? baseSlug : $"{baseSlug}-{n}";
+                while (await providers.SlugExistsAsync(provider.Slug))
+                {
+                    n++;
+                    provider.Slug = $"{baseSlug}-{n}";
+                }
+
+                try
+                {
+                    await providers.AddAsync(provider);
+                    return Result<Provider>.Ok(provider);
+                }
+                catch (StoreConflictException ex) when (ex.Conflict == StoreConflict.ProviderEmail)
+                {
+                    return Error.Conflict(DuplicateEmailTitle);
+                }
+                catch (StoreConflictException ex) when (ex.Conflict == StoreConflict.ProviderSlug)
+                {
+                    n++;
+                }
+            }
+
+            return Error.Conflict("Kayıt şu anda tamamlanamadı, lütfen tekrar deneyin.");
         }
         finally
         {

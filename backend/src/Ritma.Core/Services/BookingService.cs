@@ -9,6 +9,8 @@ namespace Ritma.Core.Services;
 public sealed class BookingService(
     IProviderStore providers, IClientStore clients, IAppointmentStore appointments, IProviderLock locks, TimeProvider clock)
 {
+    private const string SlotTakenTitle = "Bu saat az önce doldu, lütfen başka bir saat seçin.";
+
     public const int BookingDays = 14;
 
     public async Task<Result<Provider>> GetProviderAsync(string slug)
@@ -65,7 +67,7 @@ public sealed class BookingService(
             var slots = await CalculateSlotsAsync(provider);
             if (!slots.Any(d => d.Starts.Contains(start)))
             {
-                return Error.Conflict("Bu saat az önce doldu, lütfen başka bir saat seçin.");
+                return Error.Conflict(SlotTakenTitle);
             }
 
             var client = await clients.FindByPhoneAsync(provider.Id, normalizedPhone);
@@ -80,7 +82,21 @@ public sealed class BookingService(
                     Email = mail,
                     CreatedAt = clock.GetUtcNow(),
                 };
-                await clients.AddAsync(client);
+                try
+                {
+                    await clients.AddAsync(client);
+                }
+                catch (StoreConflictException ex) when (ex.Conflict == StoreConflict.ClientPhone)
+                {
+                    // Aynı telefonla panelden az önce eklenmiş müşteri: onu kullan.
+                    var existing = await clients.FindByPhoneAsync(provider.Id, normalizedPhone);
+                    if (existing is null)
+                    {
+                        throw;
+                    }
+
+                    client = existing;
+                }
             }
             else if (string.IsNullOrEmpty(client.Email))
             {
@@ -101,7 +117,15 @@ public sealed class BookingService(
                 CancelToken = SchedulingHelpers.NewCancelToken(),
                 CreatedAt = clock.GetUtcNow(),
             };
-            await appointments.AddAsync(appointment);
+            try
+            {
+                await appointments.AddAsync(appointment);
+            }
+            catch (StoreConflictException ex) when (ex.Conflict == StoreConflict.AppointmentOverlap)
+            {
+                return Error.Conflict(SlotTakenTitle);
+            }
+
             return Result<Appointment>.Ok(appointment);
         }
     }

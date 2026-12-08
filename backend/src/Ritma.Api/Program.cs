@@ -9,22 +9,34 @@ using Ritma.Core.Services;
 using Ritma.Infrastructure;
 using Ritma.Infrastructure.Postgres;
 
+// Demo verisini sıfırlama yalnızca komut satırından açıkça istenir: --reset-demo-data (testler --Demo:ResetData=true).
+// Ortam değişkeni ya da gizli değer dosyası bunu tetikleyemez. Değersiz bayrak ayar olarak okunamadığı için çıkarılır.
+const string ResetDemoFlag = "--reset-demo-data";
+var resetDemo = args.Contains(ResetDemoFlag);
+args = args.Where(a => a != ResetDemoFlag).ToArray();
+resetDemo |= new ConfigurationBuilder().AddCommandLine(args).Build().GetValue<bool>("Demo:ResetData");
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Gizli değerler (ör. ConnectionStrings__Ritma) Development'ta .env dosyasından gelir; ortam değişkeni önceliklidir.
+// Gizli değerler (ör. ConnectionStrings__Ritma) Development'ta .env dosyasından gelir. Ortam değişkeni ya da
+// başka bir yoldan (ör. komut satırı, testler) zaten verilmiş bir ayar önceliklidir; boş değer de "verilmiş" sayılır.
 if (builder.Environment.IsDevelopment())
 {
     builder.Configuration.AddInMemoryCollection(
         DotEnvFile.Load(builder.Environment.ContentRootPath, Environment.GetEnvironmentVariable)
+            .Where(pair => builder.Configuration[pair.Key] is null)
             .Select(pair => KeyValuePair.Create(pair.Key, (string?)pair.Value)));
 }
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(new FrontendLinks(BaseUrl.Read(builder.Configuration, "Frontend:BaseUrl")));
-builder.Services.AddRitmaInMemory();
 if (builder.Configuration.GetConnectionString("Ritma") is { } connectionString && !string.IsNullOrWhiteSpace(connectionString))
 {
     builder.Services.AddRitmaPostgres(connectionString);
+}
+else
+{
+    builder.Services.AddRitmaInMemory();
 }
 builder.Services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
 builder.Services.AddScoped<ProviderService>();
@@ -49,7 +61,7 @@ builder.Services
         o.Events.OnRedirectToLogin = ctx => Problems.WriteAsync(ctx.HttpContext, StatusCodes.Status401Unauthorized, "Oturum açmanız gerekiyor.");
         o.Events.OnRedirectToAccessDenied = ctx => Problems.WriteAsync(ctx.HttpContext, StatusCodes.Status403Forbidden, "Bu işlem için yetkiniz yok.");
 
-        // Veriler bellekte: sunucu yeniden başlayınca hesap silinir, eski çerez geçersiz sayılır.
+        // Hesap artık yoksa (bellek modunda sunucu yeniden başladıysa ya da hesap silindiyse) eski çerez geçersiz sayılır.
         o.Events.OnValidatePrincipal = async ctx =>
         {
             var store = ctx.HttpContext.RequestServices.GetRequiredService<IProviderStore>();
@@ -83,11 +95,24 @@ api.MapPublic();
 // Bilinmeyen API yolları HTML değil JSON 404 döner.
 api.MapFallback(() => Problems.Create(StatusCodes.Status404NotFound, Error.NotFoundTitle));
 
+// Sıfırlama yalnızca Development'ta ve veritabanı modunda yapılır; aksi hâlde API hiçbir şey yapmadan başlamaz.
+if (resetDemo && (!app.Environment.IsDevelopment() || app.Services.GetService<PostgresMarker>() is null))
+{
+    throw new InvalidOperationException("Demo verisi yalnızca Development ortamında ve veritabanı bağlantısıyla sıfırlanabilir.");
+}
+
 await DatabaseStartup.RunAsync(app.Services, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Ritma.Database"));
 
 if (app.Environment.IsDevelopment())
 {
-    await DemoSeeder.SeedAsync(app.Services);
+    if (resetDemo)
+    {
+        await DemoSeeder.ResetAsync(app.Services, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Ritma.Demo"));
+    }
+    else
+    {
+        await DemoSeeder.SeedAsync(app.Services);
+    }
 }
 
 app.Run();

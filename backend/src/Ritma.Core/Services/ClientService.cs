@@ -36,7 +36,15 @@ public sealed class ClientService(IClientStore clients, IAppointmentStore appoin
             Gender = gender,
             CreatedAt = clock.GetUtcNow(),
         };
-        await clients.AddAsync(client);
+        try
+        {
+            await clients.AddAsync(client);
+        }
+        catch (StoreConflictException ex) when (ex.Conflict == StoreConflict.ClientPhone)
+        {
+            return await DuplicatePhoneAsync(providerId, input.Phone);
+        }
+
         return Result<Client>.Ok(client);
     }
 
@@ -65,7 +73,15 @@ public sealed class ClientService(IClientStore clients, IAppointmentStore appoin
         client.Email = input.Email;
         client.BirthDate = birthDate;
         client.Gender = gender;
-        await clients.UpdateAsync(client);
+        try
+        {
+            await clients.UpdateAsync(client);
+        }
+        catch (StoreConflictException ex) when (ex.Conflict == StoreConflict.ClientPhone)
+        {
+            return await DuplicatePhoneAsync(providerId, input.Phone);
+        }
+
         return Result<Client>.Ok(client);
     }
 
@@ -84,8 +100,16 @@ public sealed class ClientService(IClientStore clients, IAppointmentStore appoin
         return Result<(Client, IReadOnlyList<Appointment>)>.Ok((client, list));
     }
 
+    private const string DuplicatePhoneTitle = "Bu telefonla kayıtlı bir müşteri var.";
+
     private static Error DuplicatePhone(Client existing) =>
-        Error.Conflict("Bu telefonla kayıtlı bir müşteri var.", new ExistingClientDetail(existing.Id));
+        Error.Conflict(DuplicatePhoneTitle, new ExistingClientDetail(existing.Id));
+
+    /// <summary>Depo telefonu reddettiyse aynı anda kaydedilen müşteriyi okuyup bugünkü hatayı döner.</summary>
+    private async Task<Error> DuplicatePhoneAsync(Guid providerId, string phone) =>
+        await clients.FindByPhoneAsync(providerId, phone) is { } existing
+            ? DuplicatePhone(existing)
+            : Error.Conflict(DuplicatePhoneTitle);
 
     private (string FullName, string Phone, string? Email, Error? Error) Validate(
         string fullName, DateOnly? birthDate, Gender? gender, string phone, string? email)
