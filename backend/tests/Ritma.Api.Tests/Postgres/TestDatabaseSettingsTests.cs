@@ -55,6 +55,80 @@ public class TestDatabaseSettingsTests
         Assert.Null(settings.Refusal);
     }
 
+    [Theory]
+    // Aynı veritabanı, farklı kullanıcı: kullanıcı adı veritabanını belirlemez.
+    [InlineData("Host=ep-dev-111.eu-central-1.aws.neon.tech;Database=ritma;Username=ritma_test;Password=gizli-test")]
+    // Database yazılmamış: Npgsql kullanıcı adıyla aynı adlı veritabanına bağlanır.
+    [InlineData("Host=ep-dev-111.eu-central-1.aws.neon.tech;Username=ritma;Password=gizli-test")]
+    // Varsayılan port açıkça yazılmış.
+    [InlineData("Host=ep-dev-111.eu-central-1.aws.neon.tech;Port=5432;Database=ritma;Username=baska")]
+    public void SameDatabaseWrittenDifferently_Refuses(string testValue)
+    {
+        var settings = TestDatabaseSettings.Resolve(testValue, Dev);
+
+        Assert.Null(settings.ConnectionString);
+        Assert.NotNull(settings.Refusal);
+    }
+
+    [Theory]
+    [InlineData("Host=127.0.0.1;Database=ritma;Username=test")]
+    [InlineData("Host=::1;Database=ritma;Username=test")]
+    [InlineData("Host=LOCALHOST;Database=ritma;Username=test")]
+    public void LoopbackSpellings_AreTheSameServer(string testValue)
+    {
+        var settings = TestDatabaseSettings.Resolve(testValue, "Host=localhost;Database=ritma;Username=owner;Password=gizli-dev");
+
+        Assert.Null(settings.ConnectionString);
+        Assert.NotNull(settings.Refusal);
+    }
+
+    [Fact]
+    public void AnyOfSeveralDevelopmentValues_Refuses()
+    {
+        var settings = TestDatabaseSettings.Resolve(Test, [null, Dev.Replace("ritma;", "baska;"), Test]);
+
+        Assert.Null(settings.ConnectionString);
+        Assert.NotNull(settings.Refusal);
+    }
+
+    [Fact]
+    public void DevelopmentValues_AreAlsoReadFromTheApiFolder()
+    {
+        // API gizli değer dosyasını kendi klasöründen başlayarak arar; test de oradan aramalı.
+        var root = Directory.CreateTempSubdirectory("ritma-devvalues-");
+        try
+        {
+            var testsDir = Directory.CreateDirectory(Path.Combine(root.FullName, "tests", "Ritma.Api.Tests"));
+            var apiDir = Directory.CreateDirectory(Path.Combine(root.FullName, "src", "Ritma.Api"));
+            File.WriteAllText(Path.Combine(apiDir.FullName, ".env"), "ConnectionStrings__Ritma=" + Dev + Environment.NewLine);
+
+            var values = TestDatabase.DevelopmentValues(_ => null, testsDir.FullName, apiDir.FullName);
+
+            Assert.Equal([Dev], values);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void DevelopmentValues_IncludeTheEnvironmentVariable()
+    {
+        var empty = Directory.CreateTempSubdirectory("ritma-devvalues-");
+        try
+        {
+            var values = TestDatabase.DevelopmentValues(
+                key => key == "ConnectionStrings__Ritma" ? Dev : null, empty.FullName);
+
+            Assert.Contains(Dev, values);
+        }
+        finally
+        {
+            empty.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void SameHostDifferentDatabaseName_IsUsed()
     {

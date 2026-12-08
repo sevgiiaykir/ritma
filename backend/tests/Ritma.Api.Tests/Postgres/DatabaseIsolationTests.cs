@@ -67,7 +67,7 @@ public class DatabaseIsolationTests
     {
         var refused = TestDatabaseSettings.Resolve(Fake, Fake);
         var missing = TestDatabaseSettings.Resolve(null, Fake);
-        var ok = TestDatabaseSettings.Resolve(Fake, null);
+        var ok = TestDatabaseSettings.Resolve(Fake, (string?)null);
 
         Assert.Equal(refused.Refusal, Assert.Throws<InvalidOperationException>(() => refused.Require()).Message);
         Assert.Equal(missing.SkipReason, Assert.Throws<InvalidOperationException>(() => missing.Require()).Message);

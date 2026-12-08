@@ -1,3 +1,4 @@
+using System.Net;
 using System.Runtime.CompilerServices;
 using Npgsql;
 using Ritma.Api.Configuration;
@@ -8,16 +9,30 @@ namespace Ritma.Api.Tests.Postgres;
 /// <summary>
 /// PostgreSQL testlerinin bağlandığı AYRI test veritabanı (ConnectionStrings__RitmaTest). Değer önce ortam
 /// değişkeninden, yoksa gizli değer dosyasından okunur. Geliştirme değeri (ConnectionStrings__Ritma) yalnızca
-/// karşılaştırma için okunur, hiçbir zaman bağlanmak için kullanılmaz. Hiçbir değer yazdırılmaz.
-/// Ortam değişkeni "-" verilirse test veritabanı kapalıdır (dosyada değer olsa da).
+/// karşılaştırma için okunur, hiçbir zaman bağlanmak için kullanılmaz: ortam değişkeninden ve gizli değer
+/// dosyasının hem test klasöründen hem API klasöründen (API'nin aradığı yerden) bulunan kopyalarından.
+/// Hiçbir değer yazdırılmaz. Ortam değişkeni "-" verilirse test veritabanı kapalıdır (dosyada değer olsa da).
+/// Tablolar yalnızca bir kişinin elle işaretlediği veritabanında silinir (<see cref="MarkerTable"/>).
 /// </summary>
 public static class TestDatabase
 {
+    /// <summary>Test veritabanına bir kez elle eklenir; testler bu tabloyu hiçbir zaman oluşturmaz ya da silmez.</summary>
+    public const string MarkerTable = "ritma_test_database_marker";
+
+    private const string DevelopmentKey = "ConnectionStrings__Ritma";
+
+    private static readonly string TestsDirectory = SourceDirectory();
+
+    // Ritma.Api.Tests/Postgres → backend/src/Ritma.Api (API gizli değer dosyasını buradan başlayarak arar).
+    private static readonly string ApiDirectory =
+        Path.GetFullPath(Path.Combine(TestsDirectory, "..", "..", "..", "src", "Ritma.Api"));
+
     private static readonly IReadOnlyDictionary<string, string> FileValues =
-        DotEnvFile.Load(SourceDirectory(), Environment.GetEnvironmentVariable);
+        DotEnvFile.Load(TestsDirectory, Environment.GetEnvironmentVariable);
 
     private static readonly TestDatabaseSettings Settings = TestDatabaseSettings.Resolve(
-        Read("ConnectionStrings__RitmaTest"), Read("ConnectionStrings__Ritma"));
+        Read("ConnectionStrings__RitmaTest"),
+        [.. DevelopmentValues(Environment.GetEnvironmentVariable, TestsDirectory, ApiDirectory)]);
 
     /// <summary>Değer yoksa testler atlanır. Değer geliştirme veritabanını gösteriyorsa atlanmaz, başarısız olur.</summary>
     public static string? SkipReason => Settings.SkipReason;
@@ -26,10 +41,35 @@ public static class TestDatabase
     public static string ConnectionString =>
         Settings.Require();
 
-    /// <summary>Ritma tablolarını silip betikleri baştan çalıştırır ve test veritabanının veri kaynağını döner.</summary>
-    public static async Task<NpgsqlDataSource> ResetAsync()
+    /// <summary>Geliştirme değerinin bulunabileceği her kopya (ortam değişkeni ve her klasörden bulunan dosya).</summary>
+    public static IReadOnlyList<string> DevelopmentValues(Func<string, string?> getEnvironmentVariable, params string[] startDirectories)
     {
-        var dataSource = NpgsqlDataSource.Create(ConnectionString);
+        var values = new List<string?> { getEnvironmentVariable(DevelopmentKey) };
+        values.AddRange(startDirectories.Select(dir =>
+            DotEnvFile.Load(dir, _ => null).GetValueOrDefault(DevelopmentKey.Replace("__", ":"))));
+        return values.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!).Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// İşaretli test veritabanında Ritma tablolarını silip betikleri baştan çalıştırır ve veri kaynağını döner.
+    /// İşaret yoksa hiçbir şey silmeden durur.
+    /// </summary>
+    public static Task<NpgsqlDataSource> ResetAsync() => ResetAsync(ConnectionString);
+
+    /// <summary><see cref="ResetAsync()"/>; işaret kontrolünü test etmek için bağlantı değeri alır.</summary>
+    public static async Task<NpgsqlDataSource> ResetAsync(string connectionString)
+    {
+        var dataSource = NpgsqlDataSource.Create(connectionString);
+        await using (var marker = dataSource.CreateCommand($"SELECT to_regclass('public.{MarkerTable}') IS NOT NULL"))
+        {
+            if (await marker.ExecuteScalarAsync() is not true)
+            {
+                await dataSource.DisposeAsync();
+                throw new TestDatabaseRefusedException(
+                    $"Test veritabanı işaretli değil; hiçbir tablo silinmedi. Bu gerçekten TEST veritabanıysa Neon'da bir kez şunu çalıştırın: CREATE TABLE {MarkerTable} ();");
+            }
+        }
+
         await using (var drop = dataSource.CreateCommand(
             "DROP TABLE IF EXISTS appointments, clients, providers, schema_migrations CASCADE"))
         {
@@ -59,7 +99,10 @@ public sealed record TestDatabaseSettings(string? ConnectionString, string? Skip
     public string Require() =>
         ConnectionString ?? throw new InvalidOperationException(Refusal ?? SkipReason);
 
-    public static TestDatabaseSettings Resolve(string? testValue, string? developmentValue)
+    /// <summary>
+    /// Geliştirme değerlerinden (birden çok kaynak olabilir) herhangi biri aynı veritabanını gösteriyorsa reddeder.
+    /// </summary>
+    public static TestDatabaseSettings Resolve(string? testValue, params string?[] developmentValues)
     {
         if (string.IsNullOrWhiteSpace(testValue) || testValue.Trim() == Disabled)
         {
@@ -71,18 +114,23 @@ public sealed record TestDatabaseSettings(string? ConnectionString, string? Skip
             return new(null, null, "Test veritabanı değeri okunamadı (Host=…;Database=… biçimi beklenir); PostgreSQL testleri çalıştırılmadı.");
         }
 
-        var development = string.IsNullOrWhiteSpace(developmentValue) ? null : Target.TryRead(developmentValue);
-        var same = development is null
-            ? developmentValue is not null && string.Equals(testValue.Trim(), developmentValue.Trim(), StringComparison.Ordinal)
-            : test == development;
+        var same = (developmentValues ?? [])
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .Any(v => Target.TryRead(v!) is { } development
+                ? test == development
+                : string.Equals(testValue.Trim(), v!.Trim(), StringComparison.Ordinal));
 
         return same
             ? new(null, null, "Test veritabanı geliştirme veritabanıyla aynı; PostgreSQL testleri çalıştırılmadı.")
             : new(testValue, null, null);
     }
 
-    /// <summary>Bir veritabanını belirleyen parçalar; parola ve diğer ayarlar karşılaştırmaya girmez.</summary>
-    private sealed record Target(string Host, int Port, string? Database, string? Username)
+    /// <summary>
+    /// Bir veritabanını belirleyen parçalar: sunucu, port ve bağlanılan veritabanı. Kullanıcı adı veritabanını
+    /// belirlemez (aynı veritabanına farklı kullanıcıyla bağlanılabilir); yalnızca Database yazılmamışsa
+    /// Npgsql'in yaptığı gibi veritabanı adı yerine geçer.
+    /// </summary>
+    private sealed record Target(string Host, int Port, string? Database)
     {
         public static Target? TryRead(string value)
         {
@@ -94,7 +142,8 @@ public sealed record TestDatabaseSettings(string? ConnectionString, string? Skip
                     return null;
                 }
 
-                return new Target(NormalizeHost(b.Host), b.Port, b.Database, b.Username);
+                var database = string.IsNullOrWhiteSpace(b.Database) ? b.Username : b.Database;
+                return new Target(NormalizeHost(b.Host), b.Port, database?.Trim().ToLowerInvariant());
             }
             catch (ArgumentException)
             {
@@ -102,10 +151,16 @@ public sealed record TestDatabaseSettings(string? ConnectionString, string? Skip
             }
         }
 
-        // Neon'da aynı uç noktanın havuzlu adresi "-pooler" ekiyle gelir; aynı veritabanıdır.
+        // Aynı bilgisayarın farklı yazımları aynı sunucudur. Neon'da aynı uç noktanın havuzlu adresi
+        // "-pooler" ekiyle gelir; o da aynı veritabanıdır.
         private static string NormalizeHost(string host)
         {
             var lower = host.Trim().ToLowerInvariant();
+            if (lower is "localhost" or "::1" or "[::1]" || (IPAddress.TryParse(lower, out var ip) && IPAddress.IsLoopback(ip)))
+            {
+                return "localhost";
+            }
+
             var dot = lower.IndexOf('.');
             var first = dot < 0 ? lower : lower[..dot];
             return first.EndsWith("-pooler", StringComparison.Ordinal)
