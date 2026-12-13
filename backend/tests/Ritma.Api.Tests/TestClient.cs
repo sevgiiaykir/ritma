@@ -1,6 +1,5 @@
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Ritma.Api.Tests;
 
@@ -8,8 +7,12 @@ public static class TestClient
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    /// <summary>
+    /// Çerezli istemci. Çerez süreleri sunucunun sahte saatine göre değerlendirilir (bkz. <see cref="FakeClockCookieHandler"/>);
+    /// yönlendirme izlenmez (yerleşik çerez ve yönlendirme işleyicileri eklenmez).
+    /// </summary>
     public static HttpClient NewClient(this RitmaFactory factory) =>
-        factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+        factory.CreateDefaultClient(new FakeClockCookieHandler(factory.Clock));
 
     /// <summary>Yeni bir sağlayıcı kaydeder; çerezli istemciyi döndürür.</summary>
     public static async Task<HttpClient> RegisterAsync(

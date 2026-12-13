@@ -1,0 +1,77 @@
+# Ritma API'sini test edip Azure App Service'teki ritma-api uygulamasına yükler.
+# Kurulum ve gerekli Azure ayarları: docs/deployment/azure-free-test.md, bölüm 7.
+name: API yayını
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-api.yml"
+      # Depo kökünde bugün yoklar; eklenirlerse bütün .NET projelerini etkilerler.
+      - "global.json"
+      - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "Directory.Packages.props"
+      - "NuGet.config"
+      - "nuget.config"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Test ve paket
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_NOLOGO: "true"
+      # PostgreSQL testleri CI'da atlanır; CI'ya hiçbir veritabanı bağlantısı verilmez.
+      ConnectionStrings__RitmaTest: "-"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Test
+        run: dotnet test backend/Ritma.sln -c Release
+
+      - name: Yayın paketi
+        run: dotnet publish backend/src/Ritma.Api/Ritma.Api.csproj -c Release -o "${{ runner.temp }}/api"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ritma-api
+          path: ${{ runner.temp }}/api
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Azure'a yükle
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # yalnızca bu iş Azure'a OIDC ile giriş yapar
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: ritma-api
+          path: api
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ritma-api
+          package: api
