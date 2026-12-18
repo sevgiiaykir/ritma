@@ -447,6 +447,8 @@ Kod, GitHub Actions ile yüklenir. Depodaki iki workflow:
 
 **Uygulama ayarlarına dokunmaz.** `ConnectionStrings__Ritma`, adres ayarları ve başlatma komutu (bölüm 6) portalda kalır.
 
+**Eski dosyaların temizlenmesi:** OneDeploy varsayılan olarak pakette olmayan eski dosyaları silmez; ilk yayından kalan `signup-form.js` bu yüzden canlıda kalmıştı. Frontend workflow'unda `clean: true` vardır: `azure/webapps-deploy@v3` bu girdiyi tanımlar ve OneDeploy'a iletir, yükleme hedefi (`/home/site/wwwroot`) temizlenip paket yeniden açılır. Uygulama ayarları dosya olmadığı için etkilenmez; `/home/LogFiles` hedefin dışındadır (belgede açıkça yazmıyor, doğrulanmadı). Yayından sonra `/signup-form.js` 404, sayfa ve dosyalar 200 dönmelidir. API workflow'unda kalan eski dosya olmadığı için bu ayar yok.
+
 ### 7.1 Deployment Center'da Save'e basma
 
 Deployment Center'daki GitHub Actions ekranı, **Save**'e basılınca kendi workflow dosyasını doğrudan `main`'e commit eder ve kök klasörde derlemeye çalışır (Ritma'da kök klasörde proje yok). Ekranı Save'e basmadan kapat. Workflow'lar depoya PR ile girer.
@@ -563,9 +565,13 @@ Gerçek kurulumda (2026-12-13 ve 2026-12-18, `--read-only` kayıtla) görülenle
 
 Bunlar geçici test için kabul edilebilir. Gerçek canlıya almadan önce çözülmeleri gerekir.
 
-- **İstek sınırı büyük olasılıkla herkes için ortak.** API kullanıcının gerçek IP'sini yalnızca güvendiği proxy'den alır. Varsayılan olarak yalnızca aynı bilgisayara güvenir. Azure'da istekler API'ye Azure'un yük dengeleyicisinden gelir, bu yüzden API bütün kullanıcıları tek bir IP'den geliyor gibi görür. Kayıt, giriş ve linkten randevu için **dakikada toplam 10 istek** sınırı bütün kullanıcılar arasında paylaşılır. Birkaç kişiyle test edeceksen `ritma-api`'ye `RateLimiting__PermitPerMinute` ayarını (ör. `60`) ekleyebilirsin.
-- **Giriş çerezi `Secure` işaretli değil.** HTTPS bağlantısı Azure'un yük dengeleyicisinde sonlanır, istek uygulamaya şifresiz HTTP olarak ulaşır. API isteğin HTTPS olduğunu anlayamadığı için giriş çerezine `Secure` işaretini koymaz. Sayfa HTTPS üzerinden açıldığı için çerez yine şifreli iletilir.
-  - **`ASPNETCORE_FORWARDEDHEADERS_ENABLED` ayarını ekleme.** Bu ayar her kaynaktan gelen IP bilgisine güvenir. Ritma'nın IP doğrulama kuralları da bilerek gevşetilmiyor. Bu iki sorun gerçek canlıya alma tasarımında birlikte ele alınacak.
+- **İstek sınırı herkes için ortak (MVP sınırlaması).** API kullanıcının gerçek IP'sini yalnızca güvendiği proxy'den alır. Varsayılan olarak yalnızca aynı bilgisayara güvenir. Azure'da istekler API'ye Azure'un yük dengeleyicisinden gelir, bu yüzden API bütün kullanıcıları tek bir IP'den geliyor gibi görür. Kayıt, giriş ve linkten randevu için **dakikada toplam 10 istek** sınırı bütün kullanıcılar arasında paylaşılır. Birkaç kişiyle test edeceksen `ritma-api`'ye `RateLimiting__PermitPerMinute` ayarını (ör. `60`) ekleyebilirsin.
+  - **Neden güvenli biçimde düzeltilmedi (MVP v1.0 kararı):** Frontend, isteği Azure'un yük dengeleyicisinden alır ve proxy'nin yazdığı `X-Forwarded-For` bu iç adresi taşır; kullanıcının gerçek IP'si uygulamaya güvenilir bir yoldan ulaşmaz. Azure'un iç adreslerine güvenmek için hangi IP aralıklarının kullanıldığı doğrulanmadı; yanlış bir aralık, istek sınırını sahte başlıkla atlatılabilir hâle getirir. Bu yüzden kural gevşetilmedi.
+  - **Etkisi:** Birçok kullanıcı aynı dakikada kayıt, giriş ya da rezervasyon yaparsa bazıları 429 ("çok fazla istek") görebilir. Sınır, parola denemelerini ve toplu rezervasyonu yine yavaşlatır.
+  - **Hafifletme:** Kullanıcı sayısı artarsa `ritma-api`'ye `RateLimiting__PermitPerMinute` ayarı (ör. `60`) eklenir; bu, tek bir kişinin deneme sayısını da artırır.
+- **Giriş çerezi:** Production'da çerez her zaman `Secure`, `HttpOnly` ve `SameSite=Lax` işaretlidir (`CookieSecurePolicy.Always`, MVP v1.0). Daha önce işaret isteğin şemasına bağlıydı; 2026-12-18 canlı testinde `Secure` görülmüştü ama bu Azure'un ağ yapısına bağlıydı.
+  - **`ASPNETCORE_FORWARDEDHEADERS_ENABLED` ayarını ekleme.** Bu ayar her kaynaktan gelen IP bilgisine güvenir ve istek sınırını atlatılabilir hâle getirir.
+- **Güvenlik başlıkları:** Frontend bütün yanıtlara `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN` ve `Referrer-Policy: same-origin` ekler; Production'da `Strict-Transport-Security: max-age=31536000` de eklenir. API'nin kendi adresi yalnızca JSON döndürdüğü için bu başlıklar orada eklenmez. İçerik güvenlik politikası (CSP) MVP kapsamında yok.
 - **Günde 60 dakika işlemci süresi.** F1 planında işlemci süresi uygulama başına ölçülür. Süre dolunca uygulama ertesi güne kadar durabilir.
 - **Uyku ve yavaş ilk açılış.** F1 planında **Always On** yok. Uygulama boşta kalınca uyur, ilk istek yavaş olur.
 - **Garanti yok.** Microsoft F1 planı için çalışma süresi garantisi (SLA) vermiyor ve bu planı canlı kullanım için desteklemiyor.

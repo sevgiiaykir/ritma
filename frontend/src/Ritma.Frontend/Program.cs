@@ -1,5 +1,6 @@
 using Ritma.Frontend.Configuration;
 using Ritma.Frontend.Proxy;
+using Ritma.Frontend.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,6 +12,8 @@ builder.Services.AddSingleton(_ => ApiProxy.CreateClient());
 builder.Services.AddSingleton<ApiProxy>();
 
 var app = builder.Build();
+
+app.UseRitmaSecurityHeaders(app.Environment.IsProduction());
 
 // Bütün sayfalar, CSS ve JS dosyaları wwwroot/ klasöründen sunulur.
 app.UseDefaultFiles();

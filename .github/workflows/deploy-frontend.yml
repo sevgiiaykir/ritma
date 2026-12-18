@@ -76,3 +76,6 @@ jobs:
         with:
           app-name: ritma-frontend
           package: frontend
+          # Pakette olmayan eski dosyalar (ör. kaldırılan signup-form.js) uygulamada kalmasın:
+          # OneDeploy yüklemeden önce hedef klasörü (/home/site/wwwroot) temizler. Uygulama ayarları dosya değildir, etkilenmez.
+          clean: true

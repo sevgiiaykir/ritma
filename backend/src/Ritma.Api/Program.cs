@@ -53,7 +53,11 @@ builder.Services
         o.Cookie.Name = "ritma.auth";
         o.Cookie.HttpOnly = true;
         o.Cookie.SameSite = SameSiteMode.Lax;
-        o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        // Yayında çerez her zaman Secure olur; HTTPS Azure'un yük dengeleyicisinde sonlandığı için
+        // isteğin şemasına güvenilmez. Development ve testler HTTP üzerinden çalıştığı için isteğe göre kalır.
+        o.Cookie.SecurePolicy = builder.Environment.IsProduction()
+            ? CookieSecurePolicy.Always
+            : CookieSecurePolicy.SameAsRequest;
         o.ExpireTimeSpan = TimeSpan.FromDays(7);
         o.SlidingExpiration = true;
 

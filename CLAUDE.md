@@ -31,7 +31,7 @@ backend/
   tests/Ritma.Api.Tests/
 frontend/
   Ritma.Frontend.sln
-  src/Ritma.Frontend/         sayfa rotaları, API proxy'si (Proxy/), adres ayarı (Configuration/)
+  src/Ritma.Frontend/         sayfa rotaları, API proxy'si (Proxy/), adres ayarı (Configuration/), güvenlik başlıkları (Security/)
     wwwroot/
       index.html              tanıtım sayfası
       css/                    ürün CSS'i: theme.css (:root renkleri), ui.css, landing.css, app.css, booking.css
@@ -92,7 +92,7 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde `/app/registe
 - **Python yok:** `python` çalışmaz (Microsoft Store kısayoluna düşer). Metin düzenlemek için Edit/Write ya da `sed` kullanılır.
 - **Git Bash'te Türkçe:** uygulama loglarındaki Türkçe harfler bozuk görünür (`yaln�zca`); logda Türkçe harf içermeyen bir parça aranır (ör. `grep "Ritma.Database"`). Türkçe metindeki `'` (ör. `API'nin`) `sed`'in tek tırnağını bozar; böyle düzenlemeler Edit ile yapılır.
 - **Yayın çıktısı:** `dotnet publish frontend/src/Ritma.Frontend -c Release -o <geçici-klasör>`. Çıktıda `wwwroot/index.html` ve `wwwroot/css/` bulunur, `wwwroot/tests/` bulunmaz.
-- **CI (GitHub Actions):** `main`'e `backend/**` girince API'yi, `frontend/**` girince frontend'i test eder ve Azure'a (`ritma-api`, `ritma-frontend`) OIDC ile yükler. CI'da `ConnectionStrings__RitmaTest=-` verilir, PostgreSQL testleri atlanır. Actions'ın yeşil olması uygulamanın açıldığını göstermez; adres ayrıca denenir.
+- **CI (GitHub Actions):** `main`'e `backend/**` girince API'yi, `frontend/**` girince frontend'i test eder ve Azure'a (`ritma-api`, `ritma-frontend`) OIDC ile yükler. CI'da `ConnectionStrings__RitmaTest=-` verilir, PostgreSQL testleri atlanır. PR açılınca test çalışmaz, testler ilk kez merge'ten sonra çalışır. Frontend yüklemesi `clean: true` ile yapılır (pakette olmayan eski dosyalar silinir). Actions'ın yeşil olması uygulamanın açıldığını göstermez; adres ayrıca denenir.
 
 ## Kurallar
 
@@ -129,7 +129,9 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde `/app/registe
   - `HttpClient`'ta ortak çerez deposu, otomatik yönlendirme ve sistem proxy'si kapalıdır. Uygulama kodu başarısız istekleri tekrar göndermez. GET/HEAD dışındaki her istekte gövde boş olsa da boş içerik verilir: `SocketsHttpHandler`, API bağlantıyı yanıtsız kapatınca gövdesiz isteği kendisi tekrar gönderebiliyor, bu ayar yazma isteklerinin (POST/PUT/DELETE) tekrarlanmasını önler. GET/HEAD istekleri handler tarafından yine tekrarlanabilir.
   - Hatalar `application/problem+json` olarak döner: API'ye ulaşılamazsa 502, 30 saniyede yanıt başlıkları gelmezse 504. Tarayıcı isteği iptal ederse API isteği de iptal edilir; yanıt başladıktan sonra kopan bağlantıya JSON hata eklenmez.
   - Proxy loglarına yalnızca HTTP metodu ve hata türü yazılır; yol, sorgu, gövde, çerez, iptal anahtarı ve hata mesajının kendisi yazılmaz.
-- API, kullanıcının IP ve HTTPS bilgisini yalnızca güvenilen proxy'den alır (yalnızca `X-Forwarded-For` ve `X-Forwarded-Proto`, en fazla bir adım). Varsayılan olarak yalnızca aynı bilgisayara güvenilir. Frontend başka bir sunucudaysa IP'si `ForwardedHeaders:KnownProxies` **listesine** eklenir (ör. `ForwardedHeaders__KnownProxies__0=10.0.0.5`). `IPAddress.TryParse`, `010.0.0.5` değerini `8.0.0.5` olarak okur; bu yüzden geçersiz ya da eksik IP'lerde API başlamaz, bu kontrol gevşetilmez. Frontend'in önüne başka bir proxy konursa ek ayar gerekir; bu canlıya alma tasarımında ele alınır.
+- API, kullanıcının IP ve HTTPS bilgisini yalnızca güvenilen proxy'den alır (yalnızca `X-Forwarded-For` ve `X-Forwarded-Proto`, en fazla bir adım). Varsayılan olarak yalnızca aynı bilgisayara güvenilir. Frontend başka bir sunucudaysa IP'si `ForwardedHeaders:KnownProxies` **listesine** eklenir (ör. `ForwardedHeaders__KnownProxies__0=10.0.0.5`). `IPAddress.TryParse`, `010.0.0.5` değerini `8.0.0.5` olarak okur; bu yüzden geçersiz ya da eksik IP'lerde API başlamaz, bu kontrol gevşetilmez. Frontend'in önüne başka bir proxy konursa ek ayar gerekir. Azure'da bu yüzden istek sınırı bütün kullanıcılar için ortaktır; MVP v1.0'da bilerek kabul edildi (`docs/deployment/azure-free-test.md` bölüm 10).
+- **Giriş çerezi:** `HttpOnly`, `SameSite=Lax`; Production'da her zaman `Secure` (`CookieSecurePolicy.Always`), diğer ortamlarda isteğin şemasına göre (Development ve testler HTTP kullanır).
+- **Güvenlik başlıkları:** frontend bütün yanıtlara (proxy yanıtları dahil) `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN` (tarayıcı testleri aynı adresten iframe kullanır, `DENY` yapılmaz) ve `Referrer-Policy: same-origin` ekler; Production'da HSTS da eklenir (`Security/SecurityHeaders.cs`).
 - Güvenlik kuralı eklenince ya da değişince ilgili koruma geçici olarak bozulur, testin başarısız olduğu görülür, sonra kod geri alınır. Test yine geçiyorsa eksik durum eklenir.
 
 ## Git
