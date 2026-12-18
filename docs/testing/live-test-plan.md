@@ -141,7 +141,8 @@ WHERE table_name = 'appointments' AND column_name IN ('booked_name', 'booked_ema
 **Güvenlik**
 - Danışman ayrımı (başkasının kaynağına 404), telefon eşleştirmenin danışmana göre ayrılması.
 - 415 (JSON olmayan yazma isteği), 401 (oturumsuz), 429.
-- Çerez: `HttpOnly`, `SameSite=Lax`; Azure'da `Secure` işareti eksik (bilinen sınır, rehber bölüm 10).
+- Çerez: `HttpOnly`, `SameSite=Lax`; Production'da her zaman `Secure` (`CookieSecurityTests`).
+- Güvenlik başlıkları: `nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: same-origin`; Production'da HSTS (`SecurityHeadersTests`).
 - İptal anahtarı 43 karakter, tahmin edilemez; proxy loglarında yol ve sorgu yok; veritabanı hatası yanıtında ve logunda gizli değer yok (`RuntimeDatabaseErrorTests`).
 
 ---
@@ -152,3 +153,63 @@ WHERE table_name = 'appointments' AND column_name IN ('booked_name', 'booked_ema
 - 2026-12-13 12:00 – 2026-12-18 arası günlük toplamlar: `ritma-api` 161 istek, **0** 5xx, 24 4xx; `ritma-frontend` 192 istek, 1 5xx (2026-12-14 12:00 – 12-15 12:00 aralığında), 20 4xx.
 - Etkinlik günlüğündeki son yönetim işlemi 2026-12-13 11:34–11:35 UTC: `ritma-api` uygulama ayarlarının kaydedilmesi (bağlantı değerindeki tırnakların kaldırılması) ve Start.
 - 2026-12-18 curl: API `404` JSON, frontend `200`, frontend üzerinden `/api` `404` JSON.
+
+---
+
+## 6. Canlı test sonuçları (2026-12-18, yayın `3305447`)
+
+Testler yalnızca Neon `ritma-azure` üzerinde, iki test hesabıyla yapıldı: `ritma-canli-test-20261218-a@example.com` (TEST Danışman A, `/r/test-danisman-a`) ve `...-b@example.com` (TEST Danışman B, `/r/test-danisman-b`). Parolalar, çerezler ve iptal anahtarları hiçbir yere yazılmadı. Bütün istekler frontend adresinden yapıldı; istek sınırına (429) takılınmadı, 5xx görülmedi.
+
+| Aşama | Senaryo | Beklenen | Gerçekleşen |
+|---|---|---|---|
+| 0 | Olmayan link / oturumsuz müşteri listesi | 404 / 401 | 404 / 401 |
+| 1 | Kayıt (A, B) | 200 + çerez | 200; çerez `secure; samesite=lax; httponly` |
+| 1 | Oturum: `me`, yanlış parola, çıkış, çıkıştan sonra `me`, yeniden giriş | 200, 401, 204, 401, 200 | Aynı |
+| 2 | Müşteri: bütün alanlar / yalnızca ad ve telefon | 201 / 201 (boş alanlar `null`) | Aynı |
+| 2 | Aynı telefon + aynı ad (harf, boşluk, `+90` farkı) | 409 ve var olan müşterinin kimliği | Aynı |
+| 2 | Aynı telefon + farklı ad | 201, `sharesPhone: true` | Aynı |
+| 2 | Hatalı telefon / gelecekte doğum tarihi / hatalı e-posta | 400, Türkçe alan hatası | Aynı |
+| 3 | Panel randevusu / çakışan randevu | 201 / 409 | Aynı; çakışan saatler rezervasyon listesinden düştü |
+| 4 | Linkten rezervasyon, kayıtlı ad ile | 200; mevcut müşteriye bağlanır, müşterinin e-postası değişmez | Aynı; randevuda yazılan ad ve e-posta saklandı |
+| 4 | Aynı telefon, farklı ad, e-postasız | 200; yeni müşteri | Aynı (`bookedEmail: null`) |
+| 4 | Dolu saate rezervasyon | 409 | 409 "Bu saat az önce doldu…" |
+| 5 | B'nin linkinden aynı ad ve telefon | 200; B'de ayrı müşteri | Aynı; A'nın listesi değişmedi |
+| 5 | B ile A'nın müşterisini okuma/değiştirme, randevusunu taşıma/iptal, A'nın müşterisine randevu | 404 | 5/5 404; A'nın verisi değişmedi |
+| 6 | İptal linki: görüntüleme, iptal, ikinci iptal | 200, 200, 409 | Aynı; saat yeniden boş, panelde `Cancelled`; anahtar 43 karakter |
+| 7 | JSON olmayan gövde / gövdesiz POST | 415 | 415 |
+| 7 | Olmayan iptal anahtarı, `/api/%252e%252e/x`, `/apix` | 404 | 404 |
+| 8 | Çıkış ve yeniden giriş sonrası veri | Korunur | Korundu |
+
+**Oluşan TEST kayıtları:** 2 danışman, 5 müşteri (A'da 4, B'de 1), 4 randevu (biri iptal). Beklenen toplam: 3 danışman, 9 müşteri, 10 randevu; mevcut danışmanın 4 müşterisi ve 6 randevusu değişmemeli (kontrol sorgusu aşağıda). Kararlaştırıldığı üzere TEST kayıtları silinmedi.
+
+**Not:** İlk iki kaydı gönderen test aracı (Git Bash komut satırı) Türkçe harfi bozdu; danışman adları "TEST Danisman A/B" olarak kaydedildi. Sonraki istekler UTF-8 dosyadan gönderildi ve doğru kaydedildi. Uygulama hatası değil.
+
+**Kontrol sorgusu (salt okunur):**
+
+```sql
+SELECT
+  (SELECT count(*) FROM providers) AS toplam_danisman,
+  (SELECT count(*) FROM clients) AS toplam_musteri,
+  (SELECT count(*) FROM appointments) AS toplam_randevu,
+  (SELECT count(*) FROM clients c JOIN providers p ON p.id = c.provider_id
+     WHERE p.email NOT LIKE 'ritma-canli-test-%') AS mevcut_musteri,
+  (SELECT count(*) FROM appointments a JOIN providers p ON p.id = a.provider_id
+     WHERE p.email NOT LIKE 'ritma-canli-test-%') AS mevcut_randevu;
+-- beklenen: 3, 9, 10, 4, 6
+```
+
+### Testlerden çıkan bulgular ve MVP v1.0 kararları
+
+| Bulgu | Karar |
+|---|---|
+| Çerezin `Secure` işareti isteğin şemasına bağlıydı (canlıda vardı, ama Azure'un ağ yapısına bağlıydı) | Production'da `CookieSecurePolicy.Always`; test: `CookieSecurityTests` |
+| Sayfalarda HSTS, `nosniff` ve çerçeve koruması yoktu | Frontend'e eklendi (`Security/SecurityHeaders.cs`); ayrıca `Referrer-Policy: same-origin` iptal anahtarının dış adreslere gitmesini önler. CSP kapsam dışı. |
+| İstek sınırı bütün kullanıcılar için ortak | Güvenli düzeltme doğrulanamadı; MVP sınırlaması olarak yayın rehberine yazıldı (bölüm 10) |
+| Kaldırılan `signup-form.js` canlıda kalmıştı | Frontend workflow'unda `clean: true`; yayın sonrası `/signup-form.js` 404 olmalı |
+
+### Tarayıcı kontrolleri (kullanıcı, kendi danışman hesabıyla)
+
+- 360 px'te panel sekmeleri, müşteri ayrıntısı, takvim; rezervasyon ve iptal sayfaları; tanıtım sayfasındaki iki buton taşmamalı.
+- Aynı telefonu paylaşan müşteride bilgi notu; link randevusunda "Rezervasyonda yazılan" satırı.
+- `/r/olmayan-link` ve `/r/iptal/olmayananahtar` hata metinleri.
+- Klavyeyle sekmeler, randevu penceresi ve saat düğmeleri; Esc pencereyi kapatır.
