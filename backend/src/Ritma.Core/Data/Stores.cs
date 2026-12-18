@@ -21,7 +21,11 @@ public interface IClientStore
     /// <summary>Müşteri başka bir sağlayıcıya aitse null döner.</summary>
     Task<Client?> FindAsync(Guid providerId, Guid id);
 
-    Task<Client?> FindByPhoneAsync(Guid providerId, string normalizedPhone);
+    /// <summary>
+    /// Sağlayıcının bu telefonla kayıtlı bütün müşterileri. Aynı telefonu paylaşan farklı kişiler ayrı müşteridir;
+    /// aynı sağlayıcıda aynı telefon ve aynı sadeleştirilmiş ad (TextFolding.Fold) ikinci kez kaydedilemez.
+    /// </summary>
+    Task<IReadOnlyList<Client>> ListByPhoneAsync(Guid providerId, string normalizedPhone);
 
     /// <summary>Ad (Türkçe karakter duyarsız) ya da telefon rakamları içinde arar; ada göre sıralı.</summary>
     Task<IReadOnlyList<Client>> SearchAsync(Guid providerId, string? query, int limit);

@@ -31,7 +31,7 @@ public static class PublicEndpoints
                 return input.Problem();
             }
 
-            var result = await service.BookAsync(slug, start, body.FullName ?? "", body.Phone ?? "", body.Email ?? "");
+            var result = await service.BookAsync(slug, start, body.FullName ?? "", body.Phone ?? "", body.Email);
             return result.ToHttp(a => new
             {
                 start = a.Start,

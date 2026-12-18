@@ -31,7 +31,7 @@ public class BookingServiceTests : ServiceTestBase
     }
 
     [Fact]
-    public async Task Book_CreatesIncompleteClient_AndLinkAppointment()
+    public async Task Book_CreatesClient_AndLinkAppointment_WithBookedDetails()
     {
         var p = await RegisterAsync();
 
@@ -41,24 +41,77 @@ public class BookingServiceTests : ServiceTestBase
         Assert.Equal(At(2, 9, 50), a.End);
         Assert.Equal(AppointmentSource.BookingLink, a.Source);
         Assert.Equal(AppointmentStatus.Scheduled, a.Status);
+        Assert.Equal("Mehmet Kaya", a.BookedName);
+        Assert.Equal("mehmet@test.tr", a.BookedEmail);
         var client = await Clients.FindAsync(p.Id, a.ClientId);
         Assert.Equal("Mehmet Kaya", client!.FullName);
         Assert.Equal("+905334445566", client.Phone);
-        Assert.True(client.IsIncomplete);
+        Assert.Equal("mehmet@test.tr", client.Email);
+        Assert.Null(client.BirthDate);
+        Assert.Null(client.Gender);
     }
 
     [Fact]
-    public async Task Book_MatchesExistingClientByPhone_KeepsName_FillsEmptyEmail()
+    public async Task Book_WithoutEmail_Succeeds_AndStoresNull()
+    {
+        var p = await RegisterAsync();
+
+        var a = (await BookingService.BookAsync(p.Slug, At(2, 9), "Mehmet Kaya", "05334445566", "  ")).Value!;
+
+        Assert.Null(a.BookedEmail);
+        Assert.Null((await Clients.FindAsync(p.Id, a.ClientId))!.Email);
+    }
+
+    [Fact]
+    public async Task Book_SamePhoneAndFoldedName_LinksExistingClient_WithoutChangingIt()
     {
         var p = await RegisterAsync();
         var existing = await AddClientAsync(p.Id, "Şule Çelik", "05321234567");
 
-        var a = (await BookingService.BookAsync(p.Slug, At(2, 9), "Şule Ç.", "+905321234567", "sule@test.tr")).Value!;
+        var a = (await BookingService.BookAsync(p.Slug, At(2, 9), "  ŞULE   çelik", "+905321234567", "sule@test.tr")).Value!;
 
         Assert.Equal(existing.Id, a.ClientId);
         Assert.Equal("Şule Çelik", existing.FullName);
-        Assert.Equal("sule@test.tr", existing.Email);
+        Assert.Null(existing.Email);
+        Assert.Equal("ŞULE   çelik", a.BookedName);
+        Assert.Equal("sule@test.tr", a.BookedEmail);
         Assert.Single(await ClientService.SearchAsync(p.Id, null));
+    }
+
+    [Fact]
+    public async Task Book_SamePhoneDifferentName_CreatesNewClient_ExistingUntouched()
+    {
+        var p = await RegisterAsync();
+        var mother = await AddClientAsync(p.Id, "Ayşe Kaya", "05321234567", "ayse@test.tr");
+
+        var a = (await BookingService.BookAsync(p.Slug, At(2, 9), "Can Kaya", "0532 123 45 67", "can@test.tr")).Value!;
+
+        Assert.NotEqual(mother.Id, a.ClientId);
+        var child = (await Clients.FindAsync(p.Id, a.ClientId))!;
+        Assert.Equal("Can Kaya", child.FullName);
+        Assert.Equal("+905321234567", child.Phone);
+        Assert.Equal("can@test.tr", child.Email);
+        Assert.Equal("Ayşe Kaya", mother.FullName);
+        Assert.Equal("ayse@test.tr", mother.Email);
+        Assert.Empty(await Appointments.ListByClientAsync(p.Id, mother.Id));
+    }
+
+    [Fact]
+    public async Task Book_SamePhoneOnOtherProvider_CreatesClientInBookedProviderOnly()
+    {
+        var p1 = await RegisterAsync("a@test.tr", "Ayşe Yılmaz");
+        var p2 = await RegisterAsync("b@test.tr", "Burak Demir");
+        var p1Client = await AddClientAsync(p1.Id, "Şule Çelik", "05321234567", "sule@test.tr");
+
+        var a = (await BookingService.BookAsync(p2.Slug, At(2, 9), "Şule Çelik", "05321234567", "baska@test.tr")).Value!;
+
+        Assert.Equal(p2.Id, a.ProviderId);
+        var p2Client = (await Clients.FindAsync(p2.Id, a.ClientId))!;
+        Assert.NotEqual(p1Client.Id, p2Client.Id);
+        Assert.Equal("baska@test.tr", p2Client.Email);
+        Assert.Equal("sule@test.tr", p1Client.Email);
+        Assert.Null(await Clients.FindAsync(p1.Id, a.ClientId));
+        Assert.Empty(await Appointments.ListByClientAsync(p1.Id, p1Client.Id));
     }
 
     [Fact]
@@ -67,9 +120,11 @@ public class BookingServiceTests : ServiceTestBase
         var p = await RegisterAsync();
         var existing = await AddClientAsync(p.Id, phone: "05321234567", email: "eski@test.tr");
 
-        await BookingService.BookAsync(p.Slug, At(2, 9), "Şule", "05321234567", "yeni@test.tr");
+        var a = (await BookingService.BookAsync(p.Slug, At(2, 9), existing.FullName, "05321234567", "yeni@test.tr")).Value!;
 
+        Assert.Equal(existing.Id, a.ClientId);
         Assert.Equal("eski@test.tr", existing.Email);
+        Assert.Equal("yeni@test.tr", a.BookedEmail);
     }
 
     [Fact]
@@ -77,7 +132,7 @@ public class BookingServiceTests : ServiceTestBase
     {
         var p = await RegisterAsync();
 
-        var result = await BookingService.BookAsync(p.Slug, At(2, 9), " ", "123", "");
+        var result = await BookingService.BookAsync(p.Slug, At(2, 9), " ", "123", "gecersiz");
 
         var fields = result.Error!.Fields!;
         Assert.True(fields.ContainsKey("fullName"));

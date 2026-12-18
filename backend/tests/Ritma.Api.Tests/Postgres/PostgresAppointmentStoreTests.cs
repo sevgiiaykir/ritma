@@ -75,6 +75,8 @@ public sealed class PostgresAppointmentStoreTests : IAsyncLifetime
         cancelled.Source = AppointmentSource.BookingLink;
         cancelled.CancelledAt = At(1, 20, 5);
         cancelled.CancelledBy = CancelledBy.Client;
+        cancelled.BookedName = "Şule Ç.";
+        cancelled.BookedEmail = "sule@test.tr";
         await _store.AddAsync(plain);
         await _store.AddAsync(cancelled);
 
@@ -97,6 +99,10 @@ public sealed class PostgresAppointmentStoreTests : IAsyncLifetime
         Assert.Equal(cancelled.CancelledAt, readCancelled.CancelledAt);
         Assert.Equal(Tr, readCancelled.CancelledAt!.Value.Offset);
         Assert.Equal(CancelledBy.Client, readCancelled.CancelledBy);
+        Assert.Equal("Şule Ç.", readCancelled.BookedName);
+        Assert.Equal("sule@test.tr", readCancelled.BookedEmail);
+        Assert.Null(readPlain.BookedName);
+        Assert.Null(readPlain.BookedEmail);
     }
 
     [PostgresFact]

@@ -9,6 +9,8 @@ public class TextFoldingTests
     [InlineData("IŞIK", "isik")]
     [InlineData("Öğrenci Üye", "ogrenci uye")]
     [InlineData(null, "")]
+    [InlineData("Ayşe   Nur\tYILMAZ", "ayse nur yilmaz")]
+    [InlineData("Ali  Veli", "ali veli")]
     public void Fold_LowercasesAndStripsTurkishMarks(string? input, string expected)
     {
         Assert.Equal(expected, TextFolding.Fold(input));

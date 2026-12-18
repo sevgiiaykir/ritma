@@ -30,6 +30,12 @@ public static class DatabaseStartup
 
             var count = await SchemaMigrator.ApplyAsync(dataSource, SchemaScripts.Load(), ct);
             logger.LogInformation("Veritabanı şeması güncel ({Count} yeni betik çalıştı).", count);
+
+            var repaired = await ClientNameRepair.RunAsync(dataSource, ct);
+            if (repaired > 0)
+            {
+                logger.LogInformation("{Count} müşterinin arama adı yeniden hesaplandı.", repaired);
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {

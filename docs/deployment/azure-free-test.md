@@ -2,7 +2,9 @@
 
 Bu rehber Ritma'yı **geçici bir test için** Azure App Service'in ücretsiz (F1) planında yayına almayı adım adım anlatır. Gerçek canlı kullanım için hazırlanmadı; bu durumun sınırları [Bilinen sınırlar](#10-bilinen-sınırlar) bölümündedir.
 
-Bilgiler 2026-12-09 tarihinde Microsoft ve Neon belgelerinden kontrol edildi. Belgelerde bulunamayan ya da yalnızca kullanıcı forumlarında geçen konular **"doğrulanmadı"** diye işaretlidir. Portaldaki menü adları zamanla değişebilir. Azure MCP kurulumu (bölüm 3) 2026-12-12'de Node.js olmadan, `dnx` ile çalışacak şekilde yeniden yazıldı.
+Bilgiler 2026-12-09 tarihinde Microsoft ve Neon belgelerinden kontrol edildi. Belgelerde bulunamayan ya da yalnızca kullanıcı forumlarında geçen konular **"doğrulanmadı"** diye işaretlidir. Portaldaki menü adları zamanla değişebilir. Azure MCP kurulumu (bölüm 3) 2026-12-12'de Node.js olmadan, `dnx` ile çalışacak şekilde yeniden yazıldı. 2026-12-18'de rehber gerçekte yapılan kuruluma göre güncellendi; gerçek kaynaklar ve karşılaşılan sorunlar [Gerçek kurulum](#gerçek-kurulum-2026-12-13) bölümünde.
+
+**Canlı testler** bu rehberde değil, ayrı bir notta: `docs/testing/live-test-plan.md`.
 
 **Sırayla yapılacaklar:**
 
@@ -23,6 +25,31 @@ Tarayıcı ──HTTPS──> ritma-frontend (App Service)  ──HTTPS /api─�
 ```
 
 İki uygulama aynı ücretsiz plan içinde çalışır. Adresleri Azure verir, ör. `ritma-frontend-abc123.germanywestcentral-01.azurewebsites.net`.
+
+---
+
+## Gerçek kurulum (2026-12-13)
+
+| Ne | Değer |
+|---|---|
+| Abonelik | `Azure subscription 1` (kişisel hesap). Azure MCP sorgularında `tenant` verilmeli, yoksa abonelik listesi boş gelir. |
+| Kaynak grubu ve bölge | `ritma-test`, **Belgium Central** |
+| Plan | `ritma-test-plan`, Free F1, Linux |
+| Uygulamalar | `ritma-api`, `ritma-frontend` (adresler devir notunda: `docs/deployment/azure-session-handoff.md`) |
+| Giriş kimliği | `ritma-github-deploy` (user-assigned managed identity); rol: yalnızca iki uygulamada **Website Contributor** |
+| Veritabanı | Neon, `ritma-azure` branch'i (schema only) |
+| Yayın | `.github/workflows/deploy-api.yml`, `deploy-frontend.yml` (PR #17 ile `main`'e girdi) |
+
+**Karşılaşılan sorunlar ve çözümleri:**
+
+| Sorun | Neden / çözüm |
+|---|---|
+| West Europe'ta uygulama açılamadı | Bölge yeni müşteri kabul etmiyordu. |
+| North Europe'ta F1 seçilemedi | Bu abonelikte F1 kotası 0'dı. East US 2 değerlendirildi, sonunda **Belgium Central** kullanıldı. |
+| OIDC girişi | Depo 2026-11-26'da açıldığı için GitHub sayısal ID'li yeni subject biçimini kullanıyor (Organization ID ve Repository ID; ID'ler GitHub API'den alınır). Federated credential bu biçimle kuruldu. Branch adı ilk denemede yanlış yazıldı (`ritma-main`), `main` olarak düzeltildi (bkz. 7.2). |
+| İlk yayından sonra iki uygulama 403 `QuotaExceeded` | Görünen kota kullanımı neredeyse 0'dı; **kesin neden doğrulanmadı**. API'nin açılamaması (aşağıdaki satır) ve yeniden başlama denemeleri olası bir etken. 2026-12-18'de iki uygulama da çalışıyordu. |
+| API açılmıyordu: "bağlantı değeri biçimi geçersiz" | `ConnectionStrings__Ritma` değeri portalda **çift tırnak içinde** girilmişti. Tırnaklar kaldırılınca API açıldı (bkz. 6.2). |
+| Actions yeşil, uygulama kapalı | Yeşil iş yalnızca yüklemenin bittiğini gösterir; uygulamanın açıldığını göstermez. Adres ayrıca denenir (bölüm 8). |
 
 ---
 
@@ -181,7 +208,7 @@ Yeni oturumda Claude'a şunu yaz: **"Azure aboneliklerimi listele, başka hiçbi
 | Linux Plan | **Create new** → `ritma-test-plan` |
 | Pricing plan | **Free F1** |
 
-   - **Bölge:** Neon veritabanın Frankfurt'taysa (bağlantı adresinde `eu-central-1` geçer) **Germany West Central** seç. Orada F1 çıkmazsa **West Europe** seç.
+   - **Bölge:** Neon veritabanın Frankfurt'taysa (bağlantı adresinde `eu-central-1` geçer) yakın bir Avrupa bölgesi seç. Gerçek kurulumda West Europe yeni müşteri kabul etmedi, North Europe'ta F1 kotası 0'dı; **Belgium Central** çalıştı.
    - **Runtime stack:** Listede .NET 10 yoksa dur ve Claude'a söyle. Microsoft'un portal adımlarında ".NET 8" yazıyor, ama aynı sayfanın geri kalanı .NET 10'dan söz ediyor; bu belgede bir hata gibi görünüyor. Ritma .NET 10 ile derleniyor.
    - **Neden Linux:** Rehberin ilk sürümündeki portal yükleme yöntemi yalnızca Linux'ta vardı; uygulamalar Linux olarak oluşturuldu ve ayar adları (bölüm 6) buna göre yazıldı.
 4. Diğer sekmeleri olduğu gibi bırak. **Review + create** → **Create**.
@@ -330,6 +357,8 @@ ON CONFLICT (id) DO NOTHING;
 ```
 Bir adım beklenenden farklıysa Adım 7'yi çalıştırma, sonucu Claude'a göster.
 
+**Not:** Adım 3–7, branch'in açıldığı 2026-12-13 şemasına (001 ve 002) göredir. Geliştirme veritabanında `003_client_phone_name` çalıştıktan sonra yeni bir "schema only" branch açılırsa şema 003'ü de içerir: `appointments` tablosunda `booked_name` ve `booked_email` sütunları olur, `clients` tablosunda tekil kısıt yerine `clients_provider_phone_name_key` indeksi bulunur ve Adım 7'ye `('003_client_phone_name', now())` satırı da eklenir. Bu durumda beklenen sonuçları Claude'la birlikte güncelle.
+
 ### 5.2 Demo hesabı yayına girmemeli
 
 Yayında (Production) API demo hesabını kurmaz: hesap yalnızca Development'ta oluşturulur (`backend/src/Ritma.Api/Program.cs`). Ama giriş kodu ortama bakmaz. Bu veritabanına demo hesabı bir şekilde girerse, bilinen parolasıyla yayında giriş yapılabilir. Bunun olabileceği durumlar:
@@ -370,6 +399,16 @@ Adresleri **`https://` ile, sonunda yol olmadan** yaz. Ritma adresin yalnızca k
 3. **Deployment slot setting** kutusunu boş bırak. **Apply** → **Apply** → **Confirm**.
 
 Değeri **Connection strings** sekmesine değil, **App settings** sekmesine ekle. Ritma bu ayarı ortam değişkeni adıyla okuyor. Connection strings sekmesinin PostgreSQL türüyle uyumlu olup olmadığı doğrulanmadı.
+
+**Değeri tırnak içine alma.** Gerçek kurulumda değer `"Host=…"` biçiminde girildiği için API açılışta "bağlantı değeri biçimi geçersiz" hatasıyla kapandı. Npgsql 11 ile sahte değerler üzerinde denendi:
+
+| Değer biçimi | Sonuç |
+|---|---|
+| `Host=…;Database=…;Username=…;Password=…;SSL Mode=Require` | geçerli |
+| Tamamı çift ya da tek tırnak içinde | **hata** |
+| `postgresql://…` adres biçimi | **hata** |
+| `channel_binding=require` (adres biçimindeki ad) | **hata**; `Channel Binding=Require` geçerli |
+| Parolada tırnaksız `;` | **hata**; parola `'…'` içindeyse geçerli |
 
 ### 6.3 Başlatma komutu
 
@@ -423,6 +462,8 @@ GitHub Actions Azure'a parola ya da yayın profili olmadan, kısa ömürlü bir 
    - Scenario: **GitHub Actions deploying Azure resources**.
    - Organization: `sevgiiaykir`, Repository: `ritma`, Entity: **Branch**, Branch: `main`.
    - Name: `ritma-main`. **Add**.
+   - **Subject biçimi:** 2026-07-15'ten sonra açılan depolarda GitHub, subject'te sayısal Organization ID ve Repository ID kullanıyor (doğrulandı). Ritma deposu bu yeni biçimle kuruldu; ID'ler GitHub API'den alınır. Portalın eski (adlı) biçimi önermesi durumunda girişin düşeceği doğrulanmadı.
+   - **Branch alanına yalnızca `main` yaz.** Gerçek kurulumda ilk denemede bu alana `ritma-main` yazıldı, sonra `main` olarak düzeltildi.
    - Bu kimliği yalnızca `sevgiiaykir/ritma` deposunun `main` branch'inde çalışan workflow'lar kullanabilir. Başka bir branch ya da PR'dan çalışan iş giriş yapamaz.
 3. Yetkiyi **iki uygulamayla sınırla**. Her uygulama için ayrı ayrı (`ritma-api`, sonra `ritma-frontend`):
    - Uygulamayı aç → **Access control (IAM)** → **+ Add** → **Add role assignment**.
@@ -452,7 +493,7 @@ Biri eksikse yayın yine yapılır ama uygulama açılmaz ya da giriş adımı h
 
 ### 7.5 Yayını izleme
 
-GitHub → **Actions** sekmesi. Her çalıştırmada **Test ve paket** ve **Azure'a yükle** adında iki iş görünür. İkisi de yeşilse yayın tamamdır; bölüm 8'deki kontrollere geç.
+GitHub → **Actions** sekmesi. Her çalıştırmada **Test ve paket** ve **Azure'a yükle** adında iki iş görünür. İkisi de yeşilse yükleme tamamdır; **uygulamanın açıldığını göstermez**. Bölüm 8'deki kontrollere geç.
 
 - Frontend testlerinden `ProxyTests.Method_IsPreserved` bazen kendiliğinden düşüyor (CLAUDE.md, "Bilinen sorunlar"). Düşerse **Re-run failed jobs** ile yeniden çalıştır.
 - **Azure'a yükle** işi giriş adımında düşerse 7.2 ve 7.3'ü kontrol et: federated credential'daki depo ve branch adı, değişken adları ve iki uygulamadaki rol.
@@ -463,7 +504,9 @@ GitHub → **Actions** sekmesi. Her çalıştırmada **Test ve paket** ve **Azur
 
 ## 8. Çalıştığını kontrol etme
 
-Ücretsiz planda uygulama boşta kalınca uyur. İlk istekte açılması biraz sürebilir.
+Ücretsiz planda uygulama boşta kalınca uyur. İlk istekte açılması biraz sürebilir: gerçek kurulumda uykudan uyanan uygulamanın ilk yanıtı 40–70 saniye sürdü, sonraki istekler 1–2 saniye.
+
+Ayrıntılı canlı test senaryoları (iki test danışmanıyla veri ayrımı, müşteri eşleştirme, iptal, kalıcılık, güvenlik ve mobil kontroller) `docs/testing/live-test-plan.md` içinde.
 
 1. **API:** Tarayıcıda `https://<api default domain>/api/public/providers/yok` adresini aç. Ekranda `"status":404` içeren bir JSON hatası görünmeli. Bu, API'nin çalıştığını ve veritabanına bağlandığını gösterir: API veritabanına bağlanamazsa hiç açılmaz.
 2. **Frontend:** `https://<frontend default domain>/` adresini aç. Tanıtım sayfası görünmeli.
@@ -486,10 +529,20 @@ GitHub → **Actions** sekmesi. Her çalıştırmada **Test ve paket** ve **Azur
 
 ### Claude ile (MCP)
 
-- "ritma-api'nin durumunu ve son yükleme kaydını göster"
-- "ritma-api için tanılama sonuçlarını getir"
-- "ritma-frontend'in uygulama ayarlarını göster" (gizli değer içerebilir; `ConnectionStrings__Ritma` çıktıda görünür)
+Gerçek kurulumda (2026-12-13 ve 2026-12-18, `--read-only` kayıtla) görülenler:
+
+| Çalıştı | Çalışmadı ya da kullanılmaz |
+|---|---|
+| `subscription_list` (yalnızca `tenant` verilince) | `arm` araçları ("unexpected error") |
+| `group_resource_list`, `role_assignment_list` | `resourcehealth` (abonelikte `Microsoft.ResourceHealth` kayıtlı değil, 409) |
+| `appservice_webapp_get` (ama kota durdurmasını `Running` gösterdi; durum portalda okunur) | `appservice_webapp_diagnostic_diagnose` (boş tablo) |
+| `appservice_webapp_deployment_get` | `appservice_webapp_settings_get-appsettings`: ayar **değerlerini** (bağlantı değeri dahil) döndürür, **kullanılmaz** |
+| `monitor_metrics_batchquery`, `monitor_activitylog_list` | |
+
+- "ritma-api ve ritma-frontend'in son günlerdeki istek, 5xx ve CPU metriklerini göster"
+- "ritma-api'nin etkinlik günlüğünü göster"
 - "ritma-api'yi yeniden başlat" (Claude önce onay ister; `--read-only` modunda yapılamaz)
+- **Kota durumu** (`QuotaExceeded`) MCP'de doğru görünmüyor: portalda uygulamanın **JSON View**'ındaki `state` ve `usageState` değerlerine bakılır.
 
 ### Sık görülebilecek hatalar
 
@@ -499,6 +552,10 @@ GitHub → **Actions** sekmesi. Her çalıştırmada **Test ve paket** ve **Azur
 | Uygulama açılmıyor, logda `Ritma.Database` hatası var | Bağlantı değeri yanlış ya da Neon'a ulaşılamıyor |
 | Frontend açılıyor ama kayıt ve girişte "API'ye ulaşılamadı" (502) | `Api__BaseUrl` yanlış ya da API kapalı |
 | Kayıt ve girişte 429 hatası | İstek sınırı aşıldı (bkz. Bilinen sınırlar) |
+| Logda "bağlantı değeri biçimi geçersiz" | Değer tırnak içinde ya da `postgresql://` biçiminde (bkz. 6.2) |
+| Her istek 403 "This web app is stopped", portalda `QuotaExceeded` | F1 kotası aşıldı ya da durum temizlenmedi. Gerçek kurulumda kullanım 0 görünürken de oldu; kesin neden doğrulanmadı. CPU (Day) kotası UTC gece yarısı sıfırlanır. |
+| Kayıt ekranında "Sunucu zamanında yanıt vermedi" | Frontend proxy'sinin 504'ü: API 30 saniyede yanıt vermedi (uykudan uyanıyor ya da açılamıyor). |
+| İstekler 503 "Şu anda işleminizi tamamlayamıyoruz" | API çalışırken veritabanına ulaşamadı; nedeni `Ritma.Database` logunda yazar (gizli değer içermez). |
 
 ---
 
@@ -513,13 +570,19 @@ Bunlar geçici test için kabul edilebilir. Gerçek canlıya almadan önce çöz
 - **Uyku ve yavaş ilk açılış.** F1 planında **Always On** yok. Uygulama boşta kalınca uyur, ilk istek yavaş olur.
 - **Garanti yok.** Microsoft F1 planı için çalışma süresi garantisi (SLA) vermiyor ve bu planı canlı kullanım için desteklemiyor.
 - **API kendi adresinden de açık.** `/api` istekleri frontend olmadan doğrudan API adresine de gönderilebilir. Geliştirmedeki gibi bütün kurallar (giriş, istek sınırı, JSON zorunluluğu) yine geçerli.
-- **Çalışma sırasındaki veritabanı hataları** loga sunucu ve kullanıcı adıyla düşebilir (CLAUDE.md'de "Bilinen sorunlar" altında). Log stream çıktısını paylaşmadan önce kontrol et.
+- **Log paylaşımı:** Çalışma sırasındaki veritabanı hataları artık yalnızca sabit bir nedenle loglanır (`feature/client-matching`). Yine de Log stream çıktısını paylaşmadan önce kontrol et; istek logu açılırsa yol ve sorgu (iptal anahtarı dahil) yazılabilir.
 
 ---
 
 ## 11. Güncelleme ve kapatma
 
 **Yeni sürümü yükleme:** Değişiklik PR ile `main`'e girince ilgili workflow kendiliğinden çalışır (bölüm 7). Ayarlar ve veritabanı aynen kalır. Yeni bir şema betiği eklendiyse API açılırken onu da çalıştırır.
+
+**Yeni şema betiği içeren yayından önce** (ör. `003_client_phone_name`):
+- Betik açılışta, tek bir işlem içinde çalışır. Hata verirse hiçbir değişiklik kalmaz, ama API **açılmaz** ve `Ritma.Database` loguna yalnızca hata kodu yazılır. Bu durumda önceki sürüm GitHub'da **Run workflow** ile yeniden yüklenemez (workflow `main`'den çalışır); düzeltme yeni bir PR ile gelir.
+- Betik bir kez çalıştıktan sonra eski sürümü geri yüklemek **önerilmez**: eski kod yeni şemayla uyumlu olmayabilir.
+- İsteğe bağlı güvenlik ağı: Neon'da yayından hemen önce `ritma-azure`'dan bir yedek branch açmak (ör. `ritma-azure-before-003`). Geri dönmek gerekirse veriler oradan okunabilir.
+- Betiğe özgü kontrol sorguları `docs/testing/live-test-plan.md` içinde.
 
 **Tamamen kapatma:**
 1. Portalda **Resource groups** → `ritma-test` → **Delete resource group**. Bu, iki uygulamayı ve planı birlikte siler.

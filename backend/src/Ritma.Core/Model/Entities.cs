@@ -22,9 +22,6 @@ public sealed class Client
     public DateOnly? BirthDate { get; set; }
     public Gender? Gender { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
-
-    /// <summary>Linkten oluşan müşteride doğum tarihi ve cinsiyet boş kalır.</summary>
-    public bool IsIncomplete => BirthDate is null || Gender is null;
 }
 
 public sealed class Appointment
@@ -40,4 +37,10 @@ public sealed class Appointment
     public DateTimeOffset? CancelledAt { get; set; }
     public CancelledBy? CancelledBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>Linkten alınan randevuda formda yazılan ad; müşterinin kayıtlı adından farklı olabilir. Panelde null.</summary>
+    public string? BookedName { get; set; }
+
+    /// <summary>Linkten alınan randevuda formda yazılan e-posta (boş bırakılabilir). Müşteri kaydına yazılmaz.</summary>
+    public string? BookedEmail { get; set; }
 }

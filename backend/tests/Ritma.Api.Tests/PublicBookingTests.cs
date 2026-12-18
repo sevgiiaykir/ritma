@@ -78,16 +78,78 @@ public class PublicBookingTests : IClassFixture<RitmaFactory>
     }
 
     [Fact]
-    public async Task Book_SamePhone_LinksExistingClient()
+    public async Task Book_SamePhoneAndName_LinksExistingClient_AndShowsBookedDetails()
     {
         var (provider, slug) = await SetupAsync();
         var existingId = (await (await provider.PostJsonAsync("/api/clients",
             new { fullName = "Mehmet Kaya", birthDate = "1985-01-01", gender = "Male", phone = "05334445566" })).ReadJsonAsync()).GetProperty("id").GetString();
 
-        await _factory.NewClient().PostJsonAsync($"/api/public/providers/{slug}/bookings", Booking(Dec2At9, "+90 533 444 55 66", "M. Kaya"));
+        await _factory.NewClient().PostJsonAsync($"/api/public/providers/{slug}/bookings", Booking(Dec2At9, "+90 533 444 55 66", "MEHMET  kaya"));
 
         var clients = await (await provider.GetAsync("/api/clients")).ReadJsonAsync();
-        Assert.Equal(existingId, Assert.Single(clients.EnumerateArray()).GetProperty("id").GetString());
+        var client = Assert.Single(clients.EnumerateArray());
+        Assert.Equal(existingId, client.GetProperty("id").GetString());
+        Assert.Equal(JsonValueKind.Null, client.GetProperty("email").ValueKind);
+        var appointment = Assert.Single((await (await provider.GetAsync("/api/appointments?from=2026-12-02&to=2026-12-02")).ReadJsonAsync()).EnumerateArray());
+        Assert.Equal("Mehmet Kaya", appointment.GetProperty("clientName").GetString());
+        Assert.Equal("MEHMET  kaya", appointment.GetProperty("bookedName").GetString());
+        Assert.Equal("mehmet@test.tr", appointment.GetProperty("bookedEmail").GetString());
+        var fromDetail = Assert.Single((await (await provider.GetAsync($"/api/clients/{existingId}")).ReadJsonAsync())
+            .GetProperty("appointments").EnumerateArray());
+        Assert.Equal("BookingLink", fromDetail.GetProperty("source").GetString());
+        Assert.Equal("MEHMET  kaya", fromDetail.GetProperty("bookedName").GetString());
+    }
+
+    [Fact]
+    public async Task Book_SamePhoneDifferentName_CreatesSeparateClient()
+    {
+        var (provider, slug) = await SetupAsync();
+        var existingId = (await (await provider.PostJsonAsync("/api/clients",
+            new { fullName = "Mehmet Kaya", phone = "05334445566", email = "mehmet.eski@test.tr" })).ReadJsonAsync()).GetProperty("id").GetString();
+
+        var response = await _factory.NewClient().PostJsonAsync($"/api/public/providers/{slug}/bookings", Booking(Dec2At9, "05334445566", "Elif Kaya"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var clients = (await (await provider.GetAsync("/api/clients")).ReadJsonAsync()).EnumerateArray().ToList();
+        Assert.Equal(2, clients.Count);
+        var existing = clients.Single(c => c.GetProperty("id").GetString() == existingId);
+        Assert.Equal("mehmet.eski@test.tr", existing.GetProperty("email").GetString());
+        var elif = clients.Single(c => c.GetProperty("id").GetString() != existingId);
+        Assert.Equal("Elif Kaya", elif.GetProperty("fullName").GetString());
+        var appointment = Assert.Single((await (await provider.GetAsync("/api/appointments?from=2026-12-02&to=2026-12-02")).ReadJsonAsync()).EnumerateArray());
+        Assert.Equal(elif.GetProperty("id").GetString(), appointment.GetProperty("clientId").GetString());
+    }
+
+    [Fact]
+    public async Task Book_WithoutEmail_Succeeds()
+    {
+        var (provider, slug) = await SetupAsync();
+
+        var response = await _factory.NewClient().PostJsonAsync($"/api/public/providers/{slug}/bookings",
+            new { start = Dec2At9, fullName = "Mehmet Kaya", phone = "05334445566" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var appointment = Assert.Single((await (await provider.GetAsync("/api/appointments?from=2026-12-02&to=2026-12-02")).ReadJsonAsync()).EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, appointment.GetProperty("bookedEmail").ValueKind);
+    }
+
+    [Fact]
+    public async Task Book_SamePhoneOnOtherProvider_IsIsolated()
+    {
+        var (providerA, _) = await SetupAsync();
+        var (providerB, slugB) = await SetupAsync();
+        var aClientId = (await (await providerA.PostJsonAsync("/api/clients",
+            new { fullName = "Mehmet Kaya", phone = "05334445566", email = "a@test.tr" })).ReadJsonAsync()).GetProperty("id").GetString();
+
+        await _factory.NewClient().PostJsonAsync($"/api/public/providers/{slugB}/bookings", Booking(Dec2At9));
+
+        var aClients = (await (await providerA.GetAsync("/api/clients")).ReadJsonAsync()).EnumerateArray().ToList();
+        var bClients = (await (await providerB.GetAsync("/api/clients")).ReadJsonAsync()).EnumerateArray().ToList();
+        Assert.Equal(aClientId, Assert.Single(aClients).GetProperty("id").GetString());
+        Assert.Equal("a@test.tr", aClients[0].GetProperty("email").GetString());
+        Assert.NotEqual(aClientId, Assert.Single(bClients).GetProperty("id").GetString());
+        Assert.Empty((await (await providerA.GetAsync("/api/appointments?from=2026-12-02&to=2026-12-02")).ReadJsonAsync()).EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await providerB.GetAsync($"/api/clients/{aClientId}")).StatusCode);
     }
 
     [Fact]

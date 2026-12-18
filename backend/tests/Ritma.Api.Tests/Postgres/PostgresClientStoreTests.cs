@@ -114,13 +114,16 @@ public sealed class PostgresClientStoreTests : IAsyncLifetime
     }
 
     [PostgresFact]
-    public async Task FindByPhone_ScopedToProvider()
+    public async Task ListByPhone_ScopedToProvider_ReturnsAllSharingClients()
     {
-        var client = NewClient(_p1, "Şule Çelik", "+905321234567");
-        await _store.AddAsync(client);
+        var first = NewClient(_p1, "Şule Çelik", "+905321234567");
+        var second = NewClient(_p1, "Can Çelik", "+905321234567");
+        second.CreatedAt = first.CreatedAt.AddMinutes(1);
+        await _store.AddAsync(first);
+        await _store.AddAsync(second);
 
-        Assert.Equal(client.Id, (await _store.FindByPhoneAsync(_p1, "+905321234567"))?.Id);
-        Assert.Null(await _store.FindByPhoneAsync(_p2, "+905321234567"));
+        Assert.Equal([first.Id, second.Id], (await _store.ListByPhoneAsync(_p1, "+905321234567")).Select(c => c.Id));
+        Assert.Empty(await _store.ListByPhoneAsync(_p2, "+905321234567"));
     }
 
     [PostgresFact]
@@ -169,14 +172,47 @@ public sealed class PostgresClientStoreTests : IAsyncLifetime
     }
 
     [PostgresFact]
-    public async Task Add_DuplicatePhoneSameProvider_ThrowsClientPhone()
+    public async Task Add_SamePhoneAndFoldedNameSameProvider_ThrowsClientPhone_OthersAllowed()
     {
-        await _store.AddAsync(NewClient(_p1, "Birinci", "+905321234567"));
-        await _store.AddAsync(NewClient(_p2, "Başka Sağlayıcı", "+905321234567"));
+        await _store.AddAsync(NewClient(_p1, "Ayşe Yılmaz", "+905321234567"));
+        await _store.AddAsync(NewClient(_p1, "Ali Yılmaz", "+905321234567"));
+        await _store.AddAsync(NewClient(_p2, "Ayşe Yılmaz", "+905321234567"));
 
         var ex = await Assert.ThrowsAsync<StoreConflictException>(
-            () => _store.AddAsync(NewClient(_p1, "İkinci", "+905321234567")));
+            () => _store.AddAsync(NewClient(_p1, "  AYŞE   yılmaz ", "+905321234567")));
 
         Assert.Equal(StoreConflict.ClientPhone, ex.Conflict);
+        Assert.Equal(2, (await _store.ListByPhoneAsync(_p1, "+905321234567")).Count);
+    }
+
+    [PostgresFact]
+    public async Task Update_ToSamePhoneAndNameOfAnother_ThrowsClientPhone()
+    {
+        await _store.AddAsync(NewClient(_p1, "Ayşe", "+905321234567"));
+        var other = NewClient(_p1, "Ali", "+905321234567");
+        await _store.AddAsync(other);
+
+        other.FullName = "ayşe";
+        var ex = await Assert.ThrowsAsync<StoreConflictException>(() => _store.UpdateAsync(other));
+
+        Assert.Equal(StoreConflict.ClientPhone, ex.Conflict);
+    }
+
+    [PostgresFact]
+    public async Task NameRepair_FillsEmptyFoldedNames_AndSearchFindsThem()
+    {
+        var legacy = NewClient(_p1, "Şule  Çelik", "+905321234567");
+        await _store.AddAsync(legacy);
+        await using (var blank = _dataSource.CreateCommand("UPDATE clients SET full_name_folded = '' WHERE id = $1"))
+        {
+            blank.Parameters.Add(new NpgsqlParameter { Value = legacy.Id });
+            await blank.ExecuteNonQueryAsync();
+        }
+
+        Assert.Empty(await _store.SearchAsync(_p1, "sule", 50));
+        Assert.Equal(1, await ClientNameRepair.RunAsync(_dataSource));
+        Assert.Equal(0, await ClientNameRepair.RunAsync(_dataSource));
+
+        Assert.Single(await _store.SearchAsync(_p1, "sule celik", 50));
     }
 }

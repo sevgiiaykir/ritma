@@ -80,6 +80,9 @@ var app = builder.Build();
 // İstek sınırı ve giriş çerezi gerçek IP ve HTTPS bilgisini kullansın diye ilk sırada çalışır.
 app.UseForwardedHeaders();
 
+// Oturum doğrulaması da veritabanına baktığı için kimlik doğrulamadan önce çalışır.
+app.UseMiddleware<DatabaseErrorMiddleware>();
+
 app.UseJsonOnlyApi();
 app.UseAuthentication();
 app.UseAuthorization();

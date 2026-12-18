@@ -156,11 +156,11 @@ Ritma/
     - İptal edilmemiş bir randevuyla çakışan saatler.
     - Şu andan en az 60 dakika sonra başlamayan saatler.
 - **Linkten randevu alma:**
-  - İstekte `slug`, `start`, `fullName`, `phone` ve `email` bulunur. Linkte e-posta zorunludur.
+  - İstekte `slug`, `start`, `fullName`, `phone` ve isteğe bağlı `email` bulunur. (2026-12-18 değişikliği: e-posta artık zorunlu değil.)
   - Sunucu, gelen `start` değerinin o an hâlâ boş saatler arasında olduğunu yeniden hesaplar. Değilse 409 döner: "Bu saat az önce doldu, lütfen başka bir saat seçin."
-  - Müşteri eşleştirme normalize edilmiş telefonla yapılır:
-    - Telefon kayıtlıysa randevu o müşteriye bağlanır. Müşterinin kayıtlı adı değiştirilmez. Kayıtlı e-postası boşsa linkten gelen e-posta yazılır.
-    - Telefon kayıtlı değilse yeni bir müşteri oluşur (`BirthDate` ve `Gender` boş).
+  - Müşteri eşleştirme danışman + normalize edilmiş telefon + sadeleştirilmiş tam ad (`TextFolding.Fold`: büyük-küçük harf, Türkçe karakter ve boşluk farkı yok sayılır) ile yapılır (2026-12-18 değişikliği; ayrıntı `docs/testing/live-test-plan.md`):
+    - Eşleşen müşteri varsa randevu ona bağlanır. Müşterinin kaydı (ad, e-posta) değiştirilmez.
+    - Eşleşen yoksa (aynı telefonla farklı adlı biri olsa da) yeni müşteri oluşur (`BirthDate` ve `Gender` boş, e-posta formdaki değer). Formda yazılan ad ve e-posta her durumda randevuda (`BookedName`, `BookedEmail`) saklanır.
   - `End` = `Start` + seans süresi. `Source` = `BookingLink`.
   - Yanıtta iptal linki (`/r/iptal/{token}`) döner.
 - **Danışanın iptali:**
@@ -194,7 +194,7 @@ Giriş gerektiren uç noktalar oturum yoksa 401 döner (yönlendirme yapmaz). Ba
 | Yöntem ve yol | Açıklama |
 |---|---|
 | `GET /api/clients?query=` | Ad ya da telefon içinde arar. Büyük-küçük harf ve Türkçe karakter duyarsızdır (`ı/i`, `ş/s` vb. sadeleştirilir). Telefonda yalnızca rakamlar karşılaştırılır. En çok 50 sonuç, ada göre sıralı. |
-| `POST /api/clients` | `{fullName, birthDate, gender, phone, email?}`. Aynı telefon kayıtlıysa 409 ve mevcut müşterinin kimliği döner. |
+| `POST /api/clients` | `{fullName, phone, birthDate?, gender?, email?}`. Aynı telefon ve sadeleştirilmiş ad kayıtlıysa 409 ve mevcut müşterinin kimliği döner. Aynı telefonla farklı ad kabul edilir; yanıttaki `sharesPhone` bunu bildirir. |
 | `GET /api/clients/{id}` | Müşteri ve randevuları (geçmiş ve gelecek). |
 | `PUT /api/clients/{id}` | Müşteri bilgilerini günceller. |
 
@@ -213,7 +213,7 @@ Giriş gerektiren uç noktalar oturum yoksa 401 döner (yönlendirme yapmaz). Ba
 |---|---|
 | `GET /api/public/providers/{slug}` | `{displayName, sessionLengthMinutes}` |
 | `GET /api/public/providers/{slug}/slots` | `[{date, starts: [ ... ]}]` (14 gün) |
-| `POST /api/public/providers/{slug}/bookings` | `{start, fullName, phone, email}` → `{start, end, cancelUrl}` |
+| `POST /api/public/providers/{slug}/bookings` | `{start, fullName, phone, email?}` → `{start, end, cancelUrl}` |
 | `GET /api/public/bookings/{token}` | `{providerName, start, end, status, canCancel}` |
 | `POST /api/public/bookings/{token}/cancel` | Randevuyu iptal eder. |
 
@@ -242,12 +242,12 @@ Panel saf HTML/CSS/JS ile yazılır. Ortak tema (`:root` renkleri, yazı tipleri
   - "Randevu ekle" düğmesi.
 - **Randevu ayrıntısı (her yerden aynı):** Bugün listesindeki bir satır, takvimdeki bir randevu bloğu ya da müşteri ayrıntısındaki bir randevu satırı aynı randevu iletişim kutusunu açar. Bu kutuda durum ve tarih bilgisi ile şu işlemler bulunur: Geldi ve Gelmedi (saati geçmişse), Düzenle (yalnızca Planlandı ise), İptal (yalnızca Planlandı ise, onay sorulur). Böylece başka bir günün randevusu da işaretlenip düzenlenebilir.
 - **Randevu ekle ve düzenle (iletişim kutusu):**
-  - Müşteri arama kutusu: 2 karakterden sonra arar. Sonuçlardan biri seçilir ya da "Yeni müşteri" ile satır içi form açılır. Formda ad soyad, doğum tarihi, cinsiyet (Kadın / Erkek / Belirtmek istemiyorum), telefon ve isteğe bağlı e-posta bulunur.
+  - Müşteri arama kutusu: 2 karakterden sonra arar. Sonuçlardan biri seçilir ya da "Yeni müşteri" ile satır içi form açılır. Formda ad soyad, telefon ve isteğe bağlı doğum tarihi, cinsiyet (Kadın / Erkek / Belirtmek istemiyorum) ve e-posta bulunur.
   - Tarih (`input type=date`), başlangıç ve bitiş saati (`input type=time`, 5 dakikalık adım).
   - Takvimden açıldıysa tarih ve saat dolu gelir.
   - Çakışma uyarısı kutunun içinde gösterilir ve kayıt yapılmaz.
 - **Müşteriler:**
-  - Arama çubuğu, müşteri listesi (ad, telefon, eksik bilgi işareti) ve "Müşteri ekle" düğmesi.
+  - Arama çubuğu, müşteri listesi (ad, telefon; 2026-12-18 itibarıyla eksik bilgi işareti yok) ve "Müşteri ekle" düğmesi.
   - Bir müşteriye tıklanınca ayrıntı açılır: bilgiler (düzenlenebilir) ile gelecek ve geçmiş randevular.
 - **Takvim:**
   - Haftalık ve aylık görünüm arasında geçiş, önceki ve sonraki dönem, "Bugün" düğmesi.
@@ -318,7 +318,7 @@ Bu tur sonunda `CLAUDE.md` yeni yapıya göre güncellenir:
 - Mobil için token ile giriş bu turda yok. Web çerezle giriş yapar. Mobil eklenirken API'ye token desteği eklenecek; Core ve depolar bundan etkilenmez.
 - Telefon yalnızca Türkiye cep numarası.
 - Rezervasyon linki 14 gün ilerisini gösterir. Bir saatin gösterilmesi için şu andan en az 60 dakika sonra başlaması gerekir.
-- Linkten randevu alırken e-posta zorunludur. Panelden müşteri eklerken isteğe bağlıdır.
+- Linkten randevu alırken ve panelden müşteri eklerken yalnızca ad soyad ve telefon zorunludur; e-posta, doğum tarihi ve cinsiyet isteğe bağlıdır (2026-12-18 değişikliği).
 - Panelden çalışma saatleri dışına ve geçmişe randevu eklenebilir.
 - Çalışma saatleri günde tek aralıktır (öğle arası yok).
 - Cinsiyet seçenekleri: Kadın, Erkek, Belirtmek istemiyorum.

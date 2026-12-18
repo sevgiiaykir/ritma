@@ -67,7 +67,7 @@ html {
   gap: 0.75rem;
 }
 
-/* İkincil buton: ana buton erken erişim olarak kalır. */
+/* İkincil buton: ana buton hesap oluşturmadır. */
 .hero__login {
   background: transparent;
   color: var(--ink);
@@ -96,7 +96,7 @@ html {
 .problem,
 .steps,
 .audience,
-.signup {
+.start {
   padding: clamp(4rem, 10vw, 7rem) 1.5rem;
 }
 
@@ -225,69 +225,13 @@ html {
   text-align: left;
 }
 
-/* Erken erişim */
+/* Hesap oluştur */
 
-.signup__form {
-  display: grid;
-  gap: 1.25rem;
-  max-width: 28rem;
-  margin: 2.5rem auto 0;
-  text-align: left;
-}
-
-.signup__field {
-  display: grid;
-  gap: 0.4rem;
-}
-
-.signup__label {
-  font-size: 0.95rem;
-  font-weight: 500;
-}
-
-.signup__input {
-  width: 100%;
-  min-height: 3rem;
-  padding: 0.6rem 1rem;
-  border: 1px solid var(--input-border);
-  border-radius: 0.75rem;
-  background: var(--surface);
-  color: var(--ink);
-  font-family: inherit;
-  font-size: 1rem;
-}
-
-.signup__input:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.signup__submit {
-  justify-self: center;
-  margin-top: 0.5rem;
-}
-
-.signup__status {
-  min-height: 1.5em;
-  margin: 0;
-  text-align: center;
-  color: var(--muted);
-}
-
-.signup__status--error {
-  color: var(--danger);
-}
-
-.signup__success {
-  max-width: 28rem;
-  margin: 2.5rem auto 0;
-  font-family: "Fraunces", Georgia, serif;
-  font-size: 1.5rem;
-  line-height: 1.4;
-}
-
-.signup__success:focus {
-  outline: none;
+.start__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
 }
 
 /* Alt bilgi */

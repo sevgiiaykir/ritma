@@ -55,16 +55,16 @@ public class StoreConflictMappingTests
     }
 
     [Fact]
-    public async Task CreateClient_StoreReportsDuplicatePhone_ReturnsDuplicatePhone()
+    public async Task CreateClient_StoreReportsSamePhoneAndName_ReturnsDuplicate()
     {
         var providerId = Guid.NewGuid();
-        var rival = NewClient(providerId, "Rakip Kişi", "+905321234567");
+        var rival = NewClient(providerId, "şule  ÇELİK", "+905321234567");
         _clients.FailNextAdd(StoreConflict.ClientPhone, inner => inner.AddAsync(rival));
 
         var result = await ClientService.CreateAsync(providerId, "Şule Çelik", new DateOnly(1990, 5, 1), Gender.Female, "05321234567", null);
 
         Assert.Equal(ErrorKind.Conflict, result.Error?.Kind);
-        Assert.Equal("Bu telefonla kayıtlı bir müşteri var.", result.Error?.Title);
+        Assert.Equal("Bu ad ve telefonla kayıtlı bir müşteri var.", result.Error?.Title);
         var detail = Assert.IsType<ExistingClientDetail>(result.Error?.Detail);
         Assert.Equal(rival.Id, detail.ExistingClientId);
     }
@@ -117,7 +117,7 @@ public class StoreConflictMappingTests
     }
 
     [Fact]
-    public async Task Book_StoreReportsDuplicatePhone_UsesExistingClient()
+    public async Task Book_StoreReportsSamePhoneAndName_UsesExistingClient()
     {
         var provider = await RegisterAsync();
         var rival = NewClient(provider.Id, "Mehmet Kaya", "+905334445566");
@@ -207,7 +207,7 @@ public class StoreConflictMappingTests
     {
         public Task AddAsync(Client client) => OnAddAsync(() => Inner.AddAsync(client));
         public Task<Client?> FindAsync(Guid providerId, Guid id) => Inner.FindAsync(providerId, id);
-        public Task<Client?> FindByPhoneAsync(Guid providerId, string normalizedPhone) => Inner.FindByPhoneAsync(providerId, normalizedPhone);
+        public Task<IReadOnlyList<Client>> ListByPhoneAsync(Guid providerId, string normalizedPhone) => Inner.ListByPhoneAsync(providerId, normalizedPhone);
         public Task<IReadOnlyList<Client>> SearchAsync(Guid providerId, string? query, int limit) => Inner.SearchAsync(providerId, query, limit);
         public Task UpdateAsync(Client client) => OnUpdateAsync(() => Inner.UpdateAsync(client));
     }

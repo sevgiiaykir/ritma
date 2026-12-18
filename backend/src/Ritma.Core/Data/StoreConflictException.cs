@@ -5,6 +5,7 @@ public enum StoreConflict
 {
     ProviderEmail,
     ProviderSlug,
+    /// <summary>Aynı sağlayıcıda aynı telefon ve aynı sadeleştirilmiş ad.</summary>
     ClientPhone,
     AppointmentOverlap,
 }

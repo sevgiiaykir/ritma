@@ -203,17 +203,29 @@
       }, "tek sonuç: Şule Çelik");
     });
 
-    test("clients", "aynı telefonla müşteri eklenince uyarı ve Müşteriyi aç bağlantısı", async () => {
+    test("clients", "aynı telefonla farklı kişi eklenir, doğum tarihi ve cinsiyet boş kalabilir, bilgi notu görünür", async () => {
       await openPanel("#clients");
       click(byText(".panel__header button", "Müşteri ekle"));
       const dlg = await waitFor(() => $("dialog[open]"), "iletişim kutusu");
       const q = (s) => dlg.querySelector(s);
-      type(q("#new-fullName"), "Kopya Kişi");
-      type(q("#new-birthDate"), "1990-01-01");
-      q("#new-gender").value = "Male";
+      const name = uniqueName("Aynı Telefon");
+      type(q("#new-fullName"), name);
       type(q("#new-phone"), "0532 100 00 07");
       click(q("button[type=submit]"));
-      const msg = await waitFor(() => [...dlg.querySelectorAll("[role=alert]")].find((m) => m.textContent.includes("Bu telefonla kayıtlı bir müşteri var.")), "çakışma mesajı");
+      await waitFor(() => $(".panel__title")?.textContent === name, "yeni müşteri açıldı");
+      await waitFor(() => $$("[role=status]").some((s) => s.textContent === "Bu telefon numarası başka bir müşteride de kayıtlı."), "aynı telefon bilgi notu");
+      assert(!$$(".tag").some((t) => t.textContent === "Bilgileri eksik"), "eksik bilgi etiketi görünmemeli");
+    });
+
+    test("clients", "aynı ad ve telefonla müşteri eklenince uyarı ve Müşteriyi aç bağlantısı", async () => {
+      await openPanel("#clients");
+      click(byText(".panel__header button", "Müşteri ekle"));
+      const dlg = await waitFor(() => $("dialog[open]"), "iletişim kutusu");
+      const q = (s) => dlg.querySelector(s);
+      type(q("#new-fullName"), "  şule   ÇELİK ");
+      type(q("#new-phone"), "0532 100 00 07");
+      click(q("button[type=submit]"));
+      const msg = await waitFor(() => [...dlg.querySelectorAll("[role=alert]")].find((m) => m.textContent.includes("Bu ad ve telefonla kayıtlı bir müşteri var.")), "çakışma mesajı");
       click([...msg.querySelectorAll("button")].find((b) => b.textContent === "Müşteriyi aç"));
       await waitFor(() => $(".panel__title")?.textContent === "Şule Çelik", "mevcut müşteri açıldı");
       assert(!$("dialog"), "iletişim kutusu kapanmalı");
@@ -353,13 +365,14 @@
       trackAppointment(day.dataset.date, fullName);
       type($("#b-fullName"), fullName);
       type($("#b-phone"), uniquePhone());
-      type($("#b-email"), "linkten@ornek.tr");
+      // E-posta isteğe bağlı: boş bırakılır.
       click(byText(".booking__form button", "Randevu al"));
       const link = await waitFor(() => $("#cancel-url"), "onay ekranı");
       assert(/\/r\/iptal\/[A-Za-z0-9_-]{43}$/.test(link.value), "iptal linki: " + link.value);
       booked = { date: day.dataset.date, url: new URL(link.value).pathname };
       const list = await (await fetch(`/api/appointments?from=${booked.date}&to=${booked.date}`)).json();
-      assert(list.some((a) => a.source === "BookingLink" && a.status === "Scheduled"), "panel listesinde yok");
+      assert(list.some((a) => a.source === "BookingLink" && a.status === "Scheduled" && a.bookedName === fullName && a.bookedEmail === null),
+        "panel listesinde yok ya da formda yazılan ad eksik");
       const el = doc().documentElement;
       assert(el.scrollWidth <= el.clientWidth, `rezervasyon sayfası taşıyor: ${el.scrollWidth} > ${el.clientWidth}`);
     });
