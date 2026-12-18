@@ -9,12 +9,13 @@ namespace Ritma.Infrastructure.Postgres;
 public sealed class PostgresAppointmentStore(NpgsqlDataSource dataSource) : IAppointmentStore
 {
     private const string Columns =
-        "id, provider_id, client_id, start_at, end_at, status, source, cancel_token, cancelled_at, cancelled_by, created_at";
+        "id, provider_id, client_id, start_at, end_at, status, source, cancel_token, cancelled_at, cancelled_by, created_at, " +
+        "booked_name, booked_email";
 
     public async Task AddAsync(Appointment appointment)
     {
         await using var command = dataSource.CreateCommand(
-            $"INSERT INTO appointments ({Columns}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)");
+            $"INSERT INTO appointments ({Columns}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)");
         AddParameters(command, appointment);
         await PostgresErrors.ExecuteAsync(command);
     }
@@ -38,7 +39,8 @@ public sealed class PostgresAppointmentStore(NpgsqlDataSource dataSource) : IApp
     {
         await using var command = dataSource.CreateCommand(
             "UPDATE appointments SET client_id = $3, start_at = $4, end_at = $5, status = $6, source = $7, " +
-            "cancel_token = $8, cancelled_at = $9, cancelled_by = $10, created_at = $11 WHERE id = $1 AND provider_id = $2");
+            "cancel_token = $8, cancelled_at = $9, cancelled_by = $10, created_at = $11, booked_name = $12, booked_email = $13 " +
+            "WHERE id = $1 AND provider_id = $2");
         AddParameters(command, appointment);
         if (await PostgresErrors.ExecuteAsync(command) == 0)
         {
@@ -71,6 +73,8 @@ public sealed class PostgresAppointmentStore(NpgsqlDataSource dataSource) : IApp
                 CancelledAt = reader.IsDBNull(8) ? null : ReadTime(reader, 8),
                 CancelledBy = reader.IsDBNull(9) ? null : Enum.Parse<CancelledBy>(reader.GetString(9)),
                 CreatedAt = ReadTime(reader, 10),
+                BookedName = reader.IsDBNull(11) ? null : reader.GetString(11),
+                BookedEmail = reader.IsDBNull(12) ? null : reader.GetString(12),
             });
         }
 
@@ -101,5 +105,7 @@ public sealed class PostgresAppointmentStore(NpgsqlDataSource dataSource) : IApp
             NpgsqlDbType = NpgsqlDbType.Text,
         });
         command.Parameters.Add(new NpgsqlParameter { Value = appointment.CreatedAt.ToUniversalTime() });
+        command.Parameters.Add(new NpgsqlParameter { Value = (object?)appointment.BookedName ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
+        command.Parameters.Add(new NpgsqlParameter { Value = (object?)appointment.BookedEmail ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
     }
 }

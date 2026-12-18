@@ -3,7 +3,7 @@ import { apiGet, apiPost, apiPut } from "/shared/api.js";
 import { h, clear, fill, showFieldErrors } from "/shared/dom.js";
 import { isoDateOf, todayIso } from "/shared/dates.js";
 import { formatPhone, formatShortDay, GENDER_OPTIONS } from "/shared/format.js";
-import { openDialog, errorBox, showError } from "./appointment-dialog.js";
+import { openDialog, errorBox, showError, sharedPhoneNote } from "./appointment-dialog.js";
 import { agendaList } from "./today.js";
 
 let root;
@@ -19,8 +19,8 @@ function clientFields(prefix, client = {}) {
   return [
     field("Ad soyad", h("input", { class: "field__input", id: `${prefix}-fullName`, name: "fullName", value: client.fullName ?? "", autocomplete: "off" })),
     h("div", { class: "form__row" },
-      field("Doğum tarihi", h("input", { class: "field__input", id: `${prefix}-birthDate`, name: "birthDate", type: "date", max: todayIso(), value: client.birthDate ?? "" })),
-      field("Cinsiyet", h("select", { class: "field__input", id: `${prefix}-gender`, name: "gender" },
+      field("Doğum tarihi (isteğe bağlı)", h("input", { class: "field__input", id: `${prefix}-birthDate`, name: "birthDate", type: "date", max: todayIso(), value: client.birthDate ?? "" })),
+      field("Cinsiyet (isteğe bağlı)", h("select", { class: "field__input", id: `${prefix}-gender`, name: "gender" },
         h("option", { value: "" }, "Seçin"),
         GENDER_OPTIONS.map((g) => h("option", { value: g.value, selected: g.value === client.gender }, g.label)))),
     ),
@@ -74,7 +74,6 @@ async function showList(initialQuery = "") {
       list.append(h("li", {}, h("button", { class: "client-list__item", type: "button", onclick: () => showDetail(c.id) },
         h("span", { class: "client-list__name" }, c.fullName),
         h("span", { class: "client-list__phone" }, formatPhone(c.phone)),
-        c.isIncomplete ? h("span", { class: "tag" }, "Bilgileri eksik") : null,
       )));
     }
   };
@@ -134,6 +133,7 @@ async function showDetail(id) {
 
   const message = errorBox();
   const saved = h("p", { class: "message", role: "status" });
+  const shared = h("div", {}, client.sharesPhone ? sharedPhoneNote() : null);
   const form = h("form", {
     class: "form",
     novalidate: true,
@@ -143,7 +143,8 @@ async function showDetail(id) {
       saved.textContent = "";
       showFieldErrors(form, {});
       try {
-        await apiPut(`/api/clients/${id}`, formValues(form));
+        const updated = await apiPut(`/api/clients/${id}`, formValues(form));
+        fill(shared, updated.sharesPhone ? sharedPhoneNote() : null);
         saved.textContent = "Bilgiler kaydedildi.";
       } catch (err) {
         showError(message, err);
@@ -152,6 +153,7 @@ async function showDetail(id) {
       }
     },
   },
+    shared,
     clientFields("edit", client),
     message,
     saved,
@@ -167,7 +169,6 @@ async function showDetail(id) {
     h("button", { class: "button button--ghost button--small", type: "button", onclick: () => showList() }, "← Müşteri listesi"),
     h("div", { class: "panel__header client-detail__header" },
       h("h1", { class: "panel__title" }, client.fullName),
-      client.isIncomplete ? h("span", { class: "tag" }, "Bilgileri eksik") : null,
     ),
     h("div", { class: "client-detail" },
       h("section", { class: "client-detail__section" }, h("h2", { class: "client-detail__heading" }, "Bilgiler"), form),

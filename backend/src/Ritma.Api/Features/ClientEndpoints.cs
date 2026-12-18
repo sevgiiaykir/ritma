@@ -16,7 +16,7 @@ public static class ClientEndpoints
         group.MapGet("/", async (string? query, HttpContext http, ClientService service) =>
         {
             var list = await service.SearchAsync(CurrentProvider.Id(http.User), query);
-            return Results.Ok(list.Select(ToDto));
+            return Results.Ok(list.Select(c => ToDto(c)));
         });
 
         group.MapPost("/", async (ClientRequest body, HttpContext http, ClientService service) =>
@@ -32,17 +32,32 @@ public static class ClientEndpoints
             var result = await service.CreateAsync(
                 CurrentProvider.Id(http.User), body.FullName ?? "", birthDate, gender, body.Phone ?? "", body.Email);
             return result.IsSuccess
-                ? Results.Created($"/api/clients/{result.Value!.Id}", ToDto(result.Value))
+                ? Results.Created($"/api/clients/{result.Value!.Id}", ToDto(result.Value, await service.SharesPhoneAsync(result.Value)))
                 : Problems.From(result.Error!);
         });
 
         group.MapGet("/{id:guid}", async (Guid id, HttpContext http, ClientService service) =>
         {
             var result = await service.GetWithAppointmentsAsync(CurrentProvider.Id(http.User), id);
-            return result.ToHttp(v => new
+            if (!result.IsSuccess)
             {
-                client = ToDto(v.Client),
-                appointments = v.Appointments.Select(a => new { id = a.Id, start = a.Start, end = a.End, status = a.Status }),
+                return Problems.From(result.Error!);
+            }
+
+            var (client, appointments) = result.Value;
+            return Results.Ok(new
+            {
+                client = ToDto(client, await service.SharesPhoneAsync(client)),
+                appointments = appointments.Select(a => new
+                {
+                    id = a.Id,
+                    start = a.Start,
+                    end = a.End,
+                    status = a.Status,
+                    source = a.Source,
+                    bookedName = a.BookedName,
+                    bookedEmail = a.BookedEmail,
+                }),
             });
         });
 
@@ -58,13 +73,16 @@ public static class ClientEndpoints
 
             var result = await service.UpdateAsync(
                 CurrentProvider.Id(http.User), id, body.FullName ?? "", birthDate, gender, body.Phone ?? "", body.Email);
-            return result.ToHttp(ToDto);
+            return result.IsSuccess
+                ? Results.Ok(ToDto(result.Value!, await service.SharesPhoneAsync(result.Value!)))
+                : Problems.From(result.Error!);
         });
 
         return api;
     }
 
-    public static object ToDto(Client c) => new
+    /// <summary>sharesPhone yalnızca tek müşteri yanıtlarında verilir: aynı telefonla kayıtlı başka müşteri var mı.</summary>
+    public static object ToDto(Client c, bool? sharesPhone = null) => new
     {
         id = c.Id,
         fullName = c.FullName,
@@ -72,6 +90,6 @@ public static class ClientEndpoints
         email = c.Email,
         birthDate = c.BirthDate,
         gender = c.Gender,
-        isIncomplete = c.IsIncomplete,
+        sharesPhone,
     };
 }

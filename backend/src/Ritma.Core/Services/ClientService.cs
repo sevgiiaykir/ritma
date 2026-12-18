@@ -4,25 +4,31 @@ using Ritma.Core.Text;
 
 namespace Ritma.Core.Services;
 
-/// <summary>Aynı telefonla kayıtlı müşteri varsa çakışma yanıtında döner.</summary>
+/// <summary>Aynı telefon ve adla kayıtlı müşteri varsa çakışma yanıtında döner.</summary>
 public sealed record ExistingClientDetail(Guid ExistingClientId);
 
 public sealed class ClientService(IClientStore clients, IAppointmentStore appointments, TimeProvider clock)
 {
     public const int SearchLimit = 50;
 
+    private const string DuplicateTitle = "Bu ad ve telefonla kayıtlı bir müşteri var.";
+
+    /// <summary>
+    /// Ad soyad ve telefon zorunludur; doğum tarihi, cinsiyet ve e-posta isteğe bağlıdır (doluysa kontrol edilir).
+    /// Aynı telefonu paylaşan farklı adlı kişiler ayrı müşteri olarak kaydedilebilir.
+    /// </summary>
     public async Task<Result<Client>> CreateAsync(
         Guid providerId, string fullName, DateOnly? birthDate, Gender? gender, string phone, string? email)
     {
-        var input = Validate(fullName, birthDate, gender, phone, email);
+        var input = Validate(fullName, birthDate, phone, email);
         if (input.Error is not null)
         {
             return input.Error;
         }
 
-        if (await clients.FindByPhoneAsync(providerId, input.Phone) is { } existing)
+        if (await FindSamePersonAsync(providerId, input.Phone, input.FullName, exceptId: null) is { } existing)
         {
-            return DuplicatePhone(existing);
+            return Duplicate(existing);
         }
 
         var client = new Client
@@ -42,7 +48,7 @@ public sealed class ClientService(IClientStore clients, IAppointmentStore appoin
         }
         catch (StoreConflictException ex) when (ex.Conflict == StoreConflict.ClientPhone)
         {
-            return await DuplicatePhoneAsync(providerId, input.Phone);
+            return await DuplicateAsync(providerId, input.Phone, input.FullName, exceptId: null);
         }
 
         return Result<Client>.Ok(client);
@@ -57,15 +63,15 @@ public sealed class ClientService(IClientStore clients, IAppointmentStore appoin
             return Error.NotFound();
         }
 
-        var input = Validate(fullName, birthDate, gender, phone, email);
+        var input = Validate(fullName, birthDate, phone, email);
         if (input.Error is not null)
         {
             return input.Error;
         }
 
-        if (await clients.FindByPhoneAsync(providerId, input.Phone) is { } other && other.Id != id)
+        if (await FindSamePersonAsync(providerId, input.Phone, input.FullName, exceptId: id) is { } other)
         {
-            return DuplicatePhone(other);
+            return Duplicate(other);
         }
 
         client.FullName = input.FullName;
@@ -79,11 +85,15 @@ public sealed class ClientService(IClientStore clients, IAppointmentStore appoin
         }
         catch (StoreConflictException ex) when (ex.Conflict == StoreConflict.ClientPhone)
         {
-            return await DuplicatePhoneAsync(providerId, input.Phone);
+            return await DuplicateAsync(providerId, input.Phone, input.FullName, exceptId: id);
         }
 
         return Result<Client>.Ok(client);
     }
+
+    /// <summary>Aynı telefonla kayıtlı başka bir müşteri var mı (panelde yalnızca bilgi olarak gösterilir).</summary>
+    public async Task<bool> SharesPhoneAsync(Client client) =>
+        (await clients.ListByPhoneAsync(client.ProviderId, client.Phone)).Any(c => c.Id != client.Id);
 
     public Task<IReadOnlyList<Client>> SearchAsync(Guid providerId, string? query) =>
         clients.SearchAsync(providerId, query, SearchLimit);
@@ -100,19 +110,29 @@ public sealed class ClientService(IClientStore clients, IAppointmentStore appoin
         return Result<(Client, IReadOnlyList<Appointment>)>.Ok((client, list));
     }
 
-    private const string DuplicatePhoneTitle = "Bu telefonla kayıtlı bir müşteri var.";
+    /// <summary>Aynı sağlayıcıda aynı telefon ve aynı sadeleştirilmiş ad (Türkçe karakter, harf ve boşluk farkı yok sayılır).</summary>
+    public static async Task<Client?> FindSamePersonAsync(
+        IClientStore store, Guid providerId, string normalizedPhone, string fullName, Guid? exceptId)
+    {
+        var folded = TextFolding.Fold(fullName);
+        return (await store.ListByPhoneAsync(providerId, normalizedPhone))
+            .FirstOrDefault(c => c.Id != exceptId && TextFolding.Fold(c.FullName) == folded);
+    }
 
-    private static Error DuplicatePhone(Client existing) =>
-        Error.Conflict(DuplicatePhoneTitle, new ExistingClientDetail(existing.Id));
+    private Task<Client?> FindSamePersonAsync(Guid providerId, string phone, string fullName, Guid? exceptId) =>
+        FindSamePersonAsync(clients, providerId, phone, fullName, exceptId);
 
-    /// <summary>Depo telefonu reddettiyse aynı anda kaydedilen müşteriyi okuyup bugünkü hatayı döner.</summary>
-    private async Task<Error> DuplicatePhoneAsync(Guid providerId, string phone) =>
-        await clients.FindByPhoneAsync(providerId, phone) is { } existing
-            ? DuplicatePhone(existing)
-            : Error.Conflict(DuplicatePhoneTitle);
+    private static Error Duplicate(Client existing) =>
+        Error.Conflict(DuplicateTitle, new ExistingClientDetail(existing.Id));
+
+    /// <summary>Depo kaydı reddettiyse aynı anda kaydedilen müşteriyi okuyup bugünkü hatayı döner.</summary>
+    private async Task<Error> DuplicateAsync(Guid providerId, string phone, string fullName, Guid? exceptId) =>
+        await FindSamePersonAsync(providerId, phone, fullName, exceptId) is { } existing
+            ? Duplicate(existing)
+            : Error.Conflict(DuplicateTitle);
 
     private (string FullName, string Phone, string? Email, Error? Error) Validate(
-        string fullName, DateOnly? birthDate, Gender? gender, string phone, string? email)
+        string fullName, DateOnly? birthDate, string phone, string? email)
     {
         var fields = new Dictionary<string, string>();
         var name = fullName?.Trim() ?? "";
@@ -123,18 +143,9 @@ public sealed class ClientService(IClientStore clients, IAppointmentStore appoin
             fields["fullName"] = "Ad soyad girin.";
         }
 
-        if (birthDate is null)
-        {
-            fields["birthDate"] = "Doğum tarihini girin.";
-        }
-        else if (birthDate > RitmaTime.Today(clock))
+        if (birthDate > RitmaTime.Today(clock))
         {
             fields["birthDate"] = "Doğum tarihi gelecekte olamaz.";
-        }
-
-        if (gender is null)
-        {
-            fields["gender"] = "Cinsiyet seçin.";
         }
 
         if (!PhoneNumber.TryNormalize(phone, out var normalized))

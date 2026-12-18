@@ -56,8 +56,11 @@ public static class TestDatabase
     /// </summary>
     public static Task<NpgsqlDataSource> ResetAsync() => ResetAsync(ConnectionString);
 
-    /// <summary><see cref="ResetAsync()"/>; işaret kontrolünü test etmek için bağlantı değeri alır.</summary>
-    public static async Task<NpgsqlDataSource> ResetAsync(string connectionString)
+    /// <summary>
+    /// <see cref="ResetAsync()"/>; işaret kontrolünü test etmek için bağlantı değeri alır. <paramref name="lastScript"/>
+    /// verilirse yalnızca o betiğe kadar (dahil) kurar: yeni bir betiğin eski verilerle çalışmasını denemek için.
+    /// </summary>
+    public static async Task<NpgsqlDataSource> ResetAsync(string connectionString, string? lastScript = null)
     {
         var dataSource = NpgsqlDataSource.Create(connectionString);
         await using (var marker = dataSource.CreateCommand($"SELECT to_regclass('public.{MarkerTable}') IS NOT NULL"))
@@ -76,7 +79,10 @@ public static class TestDatabase
             await drop.ExecuteNonQueryAsync();
         }
 
-        await SchemaMigrator.ApplyAsync(dataSource, SchemaScripts.Load());
+        var scripts = SchemaScripts.Load()
+            .Where(s => lastScript is null || string.CompareOrdinal(s.Id, lastScript) <= 0)
+            .ToList();
+        await SchemaMigrator.ApplyAsync(dataSource, scripts);
         return dataSource;
     }
 

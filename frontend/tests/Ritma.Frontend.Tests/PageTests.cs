@@ -14,6 +14,7 @@ public class PageTests : IClassFixture<FrontendFactory>
     [Theory]
     [InlineData("/", "<h1 class=\"hero__title\">Ritma</h1>")]
     [InlineData("/", "<a class=\"button hero__login\" href=\"/app/login.html\">Giriş yap</a>")]
+    [InlineData("/", "<a class=\"button hero__cta\" href=\"/app/register.html\">Hesap oluştur</a>")]
     [InlineData("/app/", "data-page=\"panel\"")]
     [InlineData("/app/login.html", "/app/auth.js")]
     [InlineData("/app/register.html", "/app/auth.js")]
@@ -30,6 +31,8 @@ public class PageTests : IClassFixture<FrontendFactory>
 
     [Theory]
     [InlineData("/r/booking.js", "text/javascript")]
+    [InlineData("/r/cancel.js", "text/javascript")]
+    [InlineData("/r/page-error.js", "text/javascript")]
     [InlineData("/css/app.css", "text/css")]
     [InlineData("/css/booking.css", "text/css")]
     [InlineData("/css/landing.css", "text/css")]
@@ -48,11 +51,22 @@ public class PageTests : IClassFixture<FrontendFactory>
     [InlineData("/r/Buyuk_Harf")]
     [InlineData("/Program.cs")]
     [InlineData("/appsettings.json")]
+    [InlineData("/signup-form.js")]
     public async Task UnknownPath_Returns404(string path)
     {
         var response = await _factory.NewClient().GetAsync(path);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Landing_HasNoEarlyAccessForm()
+    {
+        var html = await _factory.NewClient().GetStringAsync("/");
+
+        Assert.DoesNotContain("<form", html);
+        Assert.DoesNotContain("erken-erisim", html);
+        Assert.DoesNotContain("signup-form.js", html);
     }
 
     [Fact]

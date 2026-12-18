@@ -25,7 +25,7 @@
         <h1 class="hero__title">Ritma</h1>
         <p class="hero__tagline">Randevularınızı ve danışanlarınızı tek yerden, kendi ritminizde yönetin.</p>
         <div class="hero__actions">
-          <a class="button hero__cta" href="#erken-erisim">Erken erişim için kaydol</a>
+          <a class="button hero__cta" href="/app/register.html">Hesap oluştur</a>
           <a class="button hero__login" href="/app/login.html">Giriş yap</a>
         </div>
       </div>
@@ -89,44 +89,14 @@
       </div>
     </section>
 
-    <section class="signup" id="erken-erisim" aria-labelledby="signup-title">
+    <section class="start" id="start" aria-labelledby="start-title">
       <div class="section__inner">
-        <h2 class="section__title" id="signup-title">Listeye ilk sen gir</h2>
-        <p class="section__lead">Ritma hazır olduğunda ilk sen haber al.</p>
-
-        <!-- Form servisi seçilince adresini action içine yaz, ör. action="https://formspree.io/f/xxxxxxx" -->
-        <form class="signup__form" action="" method="POST">
-          <div class="signup__field">
-            <label class="signup__label" for="signup-email">E-posta adresin</label>
-            <input class="signup__input" id="signup-email" name="email" type="email" required autocomplete="email" placeholder="ornek@eposta.com">
-          </div>
-
-          <div class="signup__field">
-            <label class="signup__label" for="signup-profession">Mesleğin</label>
-            <select class="signup__input" id="signup-profession" name="profession">
-              <option value="">Seçmek istemiyorum</option>
-              <option value="Diyetisyen">Diyetisyen</option>
-              <option value="Koç">Koç</option>
-              <option value="Eğitmen">Eğitmen</option>
-              <option value="Danışman">Danışman</option>
-              <option value="Diğer">Diğer</option>
-            </select>
-          </div>
-
-          <div class="signup__field">
-            <label class="signup__label" for="signup-current-tool">Randevularını şu an nasıl yönetiyorsun?</label>
-            <select class="signup__input" id="signup-current-tool" name="current_tool">
-              <option value="">Seçmek istemiyorum</option>
-              <option value="WhatsApp veya telefon">WhatsApp veya telefon</option>
-              <option value="Kâğıt ajanda">Kâğıt ajanda</option>
-              <option value="Bir uygulama">Bir uygulama</option>
-              <option value="Diğer">Diğer</option>
-            </select>
-          </div>
-
-          <button class="button signup__submit" type="submit">Kaydol</button>
-          <p class="signup__status" role="status" aria-live="polite"></p>
-        </form>
+        <h2 class="section__title" id="start-title">Hesabını oluştur</h2>
+        <p class="section__lead">Çalışma saatlerini gir, rezervasyon linkini danışanlarınla paylaş. Randevular ve müşterilerin tek yerde toplansın.</p>
+        <div class="start__actions">
+          <a class="button" href="/app/register.html">Hesap oluştur</a>
+          <a class="button hero__login" href="/app/login.html">Giriş yap</a>
+        </div>
       </div>
     </section>
   </main>
@@ -134,7 +104,5 @@
   <footer class="footer">
     <p class="footer__text">© 2026 Ritma</p>
   </footer>
-
-  <script src="signup-form.js" defer></script>
 </body>
 </html>

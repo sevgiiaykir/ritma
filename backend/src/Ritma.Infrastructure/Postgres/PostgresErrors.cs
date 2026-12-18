@@ -13,7 +13,7 @@ internal static class PostgresErrors
     {
         (UniqueViolation, "providers_email_key", _) => new StoreConflictException(StoreConflict.ProviderEmail),
         (UniqueViolation, "providers_slug_key", _) => new StoreConflictException(StoreConflict.ProviderSlug),
-        (UniqueViolation, "clients_provider_id_phone_key", _) => new StoreConflictException(StoreConflict.ClientPhone),
+        (UniqueViolation, "clients_provider_phone_name_key", _) => new StoreConflictException(StoreConflict.ClientPhone),
         (ExclusionViolation, _, "appointments") => new StoreConflictException(StoreConflict.AppointmentOverlap),
         _ => ex,
     };

@@ -102,5 +102,7 @@ public static class AppointmentEndpoints
         end = a.End,
         status = a.Status,
         source = a.Source,
+        bookedName = a.BookedName,
+        bookedEmail = a.BookedEmail,
     };
 }

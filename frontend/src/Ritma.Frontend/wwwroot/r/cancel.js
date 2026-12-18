@@ -3,6 +3,7 @@ import { apiGet, apiPost, ApiError } from "/shared/api.js";
 import { h, clear, fill } from "/shared/dom.js";
 import { isoDateOf, timeOf } from "/shared/dates.js";
 import { formatDayTitle } from "/shared/format.js";
+import { showLoadError } from "/r/page-error.js";
 
 const root = document.getElementById("cancel");
 const token = decodeURIComponent(location.pathname.replace(/^\/r\/iptal\//, "").replace(/\/$/, ""));
@@ -12,11 +13,11 @@ async function start() {
   let booking;
   try {
     booking = await apiGet(`/api/public/bookings/${encodeURIComponent(token)}`, NO_REDIRECT);
-  } catch {
-    fill(root,
-      h("h1", { class: "booking__title" }, "Randevu bulunamadı."),
-      h("p", { class: "muted" }, "İptal linkini eksiksiz kopyaladığınızdan emin olun."),
-    );
+  } catch (err) {
+    showLoadError(root, err, {
+      title: "Randevu bulunamadı.",
+      hint: "İptal linkini eksiksiz kopyaladığınızdan emin olun.",
+    }, start);
     return;
   }
   draw(booking);

@@ -1,3 +1,4 @@
+using Ritma.Core.Data;
 using Ritma.Core.Model;
 using Ritma.Infrastructure.InMemory;
 
@@ -65,8 +66,22 @@ public class InMemoryStoreTests
 
         Assert.NotNull(await store.FindAsync(P1, client.Id));
         Assert.Null(await store.FindAsync(P2, client.Id));
-        Assert.NotNull(await store.FindByPhoneAsync(P1, "+905321234567"));
-        Assert.Null(await store.FindByPhoneAsync(P2, "+905321234567"));
+        Assert.Single(await store.ListByPhoneAsync(P1, "+905321234567"));
+        Assert.Empty(await store.ListByPhoneAsync(P2, "+905321234567"));
+    }
+
+    [Fact]
+    public async Task ClientAdd_SamePhoneAndFoldedName_Throws_DifferentNameAllowed()
+    {
+        var store = new InMemoryClientStore();
+        await store.AddAsync(NewClient(P1, "Ayşe Yılmaz", "+905321234567"));
+
+        var ex = await Assert.ThrowsAsync<StoreConflictException>(() => store.AddAsync(NewClient(P1, " ayse  YILMAZ ", "+905321234567")));
+        await store.AddAsync(NewClient(P1, "Ali Yılmaz", "+905321234567"));
+        await store.AddAsync(NewClient(P2, "Ayşe Yılmaz", "+905321234567"));
+
+        Assert.Equal(StoreConflict.ClientPhone, ex.Conflict);
+        Assert.Equal(2, (await store.ListByPhoneAsync(P1, "+905321234567")).Count);
     }
 
     [Fact]

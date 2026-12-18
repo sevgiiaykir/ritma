@@ -84,6 +84,10 @@ export function openAppointmentDetail(appointment, { onChange } = {}) {
         h("dt", {}, "Saat"), h("dd", {}, formatTimeRange(a.start, a.end)),
         h("dt", {}, "Durum"), h("dd", {}, h("span", { class: `status status--${a.status}` }, statusLabel(a.status))),
         a.source === "BookingLink" ? [h("dt", {}, "Kaynak"), h("dd", {}, "Rezervasyon linki")] : null,
+        // Formda yazılan bilgiler: müşterinin kayıtlı adı ya da e-postası farklı olsa da kimin randevu aldığı görünür.
+        a.source === "BookingLink" && a.bookedName
+          ? [h("dt", {}, "Rezervasyonda yazılan"), h("dd", {}, a.bookedName, a.bookedEmail ? ` · ${a.bookedEmail}` : null)]
+          : null,
       ),
       message,
       actions,
@@ -99,7 +103,11 @@ const addMinutes = (time, minutes) => {
 
 const field = (label, input) => h("div", { class: "field" }, h("label", { class: "field__label", for: input.id }, label), input);
 
-const input = (name, attrs = {}) => h("input", { class: "field__input", id: `appt-${name}`, name, ...attrs });
+/** Aynı telefonla başka müşteri varken gösterilen bilgi; kaydı engellemez. */
+export const sharedPhoneNote = () =>
+  h("p", { class: "message", role: "status" }, "Bu telefon numarası başka bir müşteride de kayıtlı.");
+
+const input =(name, attrs = {}) => h("input", { class: "field__input", id: `appt-${name}`, name, ...attrs });
 
 /** Müşteri arama ve satır içi yeni müşteri formu. Seçilen müşteri getSelected() ile okunur. */
 function clientPicker(initial) {
@@ -116,6 +124,7 @@ function clientPicker(initial) {
           h("span", {}, selected.fullName, selected.phone ? h("span", { class: "muted" }, ` · ${formatPhone(selected.phone)}`) : null),
           h("button", { class: "button button--ghost button--small", type: "button", onclick: () => { selected = null; render(); root.querySelector("input")?.focus(); } }, "Değiştir"),
         ),
+        selected.sharesPhone ? sharedPhoneNote() : null,
       );
       return;
     }
@@ -166,8 +175,8 @@ function clientPicker(initial) {
       h("h3", { class: "subform__title", id: "new-client-title" }, "Yeni müşteri"),
       field("Ad soyad", h("input", { class: "field__input", id: "nc-fullName", name: "fullName", autocomplete: "off" })),
       h("div", { class: "form__row" },
-        field("Doğum tarihi", h("input", { class: "field__input", id: "nc-birthDate", name: "birthDate", type: "date", max: todayIso() })),
-        field("Cinsiyet", h("select", { class: "field__input", id: "nc-gender", name: "gender" },
+        field("Doğum tarihi (isteğe bağlı)", h("input", { class: "field__input", id: "nc-birthDate", name: "birthDate", type: "date", max: todayIso() })),
+        field("Cinsiyet (isteğe bağlı)", h("select", { class: "field__input", id: "nc-gender", name: "gender" },
           h("option", { value: "" }, "Seçin"),
           GENDER_OPTIONS.map((g) => h("option", { value: g.value }, g.label)))),
       ),

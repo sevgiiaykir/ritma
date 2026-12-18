@@ -96,7 +96,7 @@ public class ClientTests : IClassFixture<RitmaFactory>
         Assert.Equal("+905321234567", body.GetProperty("phone").GetString());
         Assert.Equal("1990-05-01", body.GetProperty("birthDate").GetString());
         Assert.Equal("Female", body.GetProperty("gender").GetString());
-        Assert.False(body.GetProperty("isIncomplete").GetBoolean());
+        Assert.False(body.GetProperty("sharesPhone").GetBoolean());
         Assert.Equal(1, search.GetArrayLength());
         Assert.Equal(id, detail.GetProperty("client").GetProperty("id").GetString());
         Assert.Equal(0, detail.GetProperty("appointments").GetArrayLength());
@@ -115,17 +115,48 @@ public class ClientTests : IClassFixture<RitmaFactory>
     }
 
     [Fact]
-    public async Task Clients_DuplicatePhone_Returns409WithExistingId()
+    public async Task Clients_DuplicatePhoneAndName_Returns409WithExistingId()
     {
         var client = await _factory.RegisterAsync($"{Guid.NewGuid():N}@test.tr");
         var id = (await (await client.PostJsonAsync("/api/clients", NewClientBody())).ReadJsonAsync()).GetProperty("id").GetString();
 
-        var response = await client.PostJsonAsync("/api/clients", NewClientBody(phone: "+90 532 123 45 67", name: "Başka"));
+        var response = await client.PostJsonAsync("/api/clients", NewClientBody(phone: "+90 532 123 45 67", name: " ŞULE  çelik "));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         var body = await response.ReadJsonAsync();
-        Assert.Equal("Bu telefonla kayıtlı bir müşteri var.", body.GetProperty("title").GetString());
+        Assert.Equal("Bu ad ve telefonla kayıtlı bir müşteri var.", body.GetProperty("title").GetString());
         Assert.Equal(id, body.GetProperty("detail").GetProperty("existingClientId").GetString());
+    }
+
+    [Fact]
+    public async Task Clients_SamePhoneDifferentName_Created_WithSharesPhone()
+    {
+        var client = await _factory.RegisterAsync($"{Guid.NewGuid():N}@test.tr");
+        var firstId = (await (await client.PostJsonAsync("/api/clients", NewClientBody())).ReadJsonAsync()).GetProperty("id").GetString();
+
+        var response = await client.PostJsonAsync("/api/clients", new { fullName = "Can Çelik", phone = "05321234567" });
+        var body = await response.ReadJsonAsync();
+        var first = await (await client.GetAsync($"/api/clients/{firstId}")).ReadJsonAsync();
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.True(body.GetProperty("sharesPhone").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("birthDate").ValueKind);
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("gender").ValueKind);
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("email").ValueKind);
+        Assert.True(first.GetProperty("client").GetProperty("sharesPhone").GetBoolean());
+        Assert.False(body.TryGetProperty("isIncomplete", out _));
+    }
+
+    [Fact]
+    public async Task Clients_OnlyNameAndPhoneRequired()
+    {
+        var client = await _factory.RegisterAsync($"{Guid.NewGuid():N}@test.tr");
+
+        var response = await client.PostJsonAsync("/api/clients", new { fullName = "", birthDate = "", gender = "", phone = "", email = "" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var errors = (await response.ReadJsonAsync()).GetProperty("errors");
+        Assert.Equal(["fullName", "phone"], errors.EnumerateObject().Select(p => p.Name).Order().ToArray());
     }
 
     [Fact]

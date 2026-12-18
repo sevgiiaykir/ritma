@@ -30,7 +30,12 @@ public sealed class BookingService(
         return Result<IReadOnlyList<DaySlots>>.Ok(await CalculateSlotsAsync(provider));
     }
 
-    public async Task<Result<Appointment>> BookAsync(string slug, DateTimeOffset start, string fullName, string phone, string email)
+    /// <summary>
+    /// Danışan linkten randevu alır. Ad soyad ve telefon zorunlu, e-posta isteğe bağlıdır.
+    /// Müşteri aynı sağlayıcıda telefon + sadeleştirilmiş ad ile eşleşir; eşleşmezse (aynı telefon olsa da) yeni müşteri açılır.
+    /// Var olan müşterinin kaydı değiştirilmez; formda yazılan ad ve e-posta randevuda saklanır.
+    /// </summary>
+    public async Task<Result<Appointment>> BookAsync(string slug, DateTimeOffset start, string fullName, string phone, string? email)
     {
         var provider = await providers.FindBySlugAsync(slug ?? "");
         if (provider is null)
@@ -40,7 +45,7 @@ public sealed class BookingService(
 
         var fields = new Dictionary<string, string>();
         var name = fullName?.Trim() ?? "";
-        var mail = email?.Trim() ?? "";
+        var mail = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
         if (name.Length == 0)
         {
             fields["fullName"] = "Ad soyad girin.";
@@ -51,7 +56,7 @@ public sealed class BookingService(
             fields["phone"] = "Geçerli bir cep telefonu numarası girin.";
         }
 
-        if (!Validation.IsEmail(mail))
+        if (mail is not null && !Validation.IsEmail(mail))
         {
             fields["email"] = "Geçerli bir e-posta adresi girin.";
         }
@@ -70,7 +75,7 @@ public sealed class BookingService(
                 return Error.Conflict(SlotTakenTitle);
             }
 
-            var client = await clients.FindByPhoneAsync(provider.Id, normalizedPhone);
+            var client = await ClientService.FindSamePersonAsync(clients, provider.Id, normalizedPhone, name, exceptId: null);
             if (client is null)
             {
                 client = new Client
@@ -88,20 +93,10 @@ public sealed class BookingService(
                 }
                 catch (StoreConflictException ex) when (ex.Conflict == StoreConflict.ClientPhone)
                 {
-                    // Aynı telefonla panelden az önce eklenmiş müşteri: onu kullan.
-                    var existing = await clients.FindByPhoneAsync(provider.Id, normalizedPhone);
-                    if (existing is null)
-                    {
-                        throw;
-                    }
-
-                    client = existing;
+                    // Aynı telefon ve adla panelden az önce eklenmiş müşteri: onu kullan.
+                    client = await ClientService.FindSamePersonAsync(clients, provider.Id, normalizedPhone, name, exceptId: null)
+                        ?? throw new InvalidOperationException("Çakışan müşteri kaydı okunamadı.", ex);
                 }
-            }
-            else if (string.IsNullOrEmpty(client.Email))
-            {
-                client.Email = mail;
-                await clients.UpdateAsync(client);
             }
 
             var localStart = RitmaTime.ToLocal(start);
@@ -116,6 +111,8 @@ public sealed class BookingService(
                 Source = AppointmentSource.BookingLink,
                 CancelToken = SchedulingHelpers.NewCancelToken(),
                 CreatedAt = clock.GetUtcNow(),
+                BookedName = name,
+                BookedEmail = mail,
             };
             try
             {

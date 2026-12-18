@@ -33,7 +33,7 @@ frontend/
   Ritma.Frontend.sln
   src/Ritma.Frontend/         sayfa rotaları, API proxy'si (Proxy/), adres ayarı (Configuration/)
     wwwroot/
-      index.html, signup-form.js   tanıtım sayfası
+      index.html              tanıtım sayfası
       css/                    ürün CSS'i: theme.css (:root renkleri), ui.css, landing.css, app.css, booking.css
       shared/                 JS yardımcıları (api, dates, dom, format)
       app/                    sağlayıcı paneli (ES modülleri)
@@ -41,16 +41,18 @@ frontend/
       tests/                  tarayıcıda açılan test sayfaları; CSS'i tests/css/ içinde; yayına girmez
   tests/Ritma.Frontend.Tests/ sayfa, proxy ve ayar testleri (yerel sahte API ile)
 docs/superpowers/             tasarım belgeleri ve planlar
+.github/workflows/            deploy-api.yml, deploy-frontend.yml: main'e girince test + Azure'a yayın
+docs/deployment/              Azure F1 test yayını rehberi ve oturum devir notu
+docs/testing/                 canlı test bulguları, migration kontrolleri ve son test planı
 ```
 
 ### Tanıtım sayfası (`frontend/src/Ritma.Frontend/wwwroot/index.html`)
 
-Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde erken erişim butonu ve `/app/login.html`'e giden ikincil "Giriş yap" butonu), **Tanıdık geldi mi?** (`.problem`, mesajlaşma baloncukları; gerçek bir uygulamayı taklit etmez, logo veya marka kullanılmaz), **Nasıl çalışır?** (`.steps`), **Kimler için?** (`.audience`), **Erken erişim** (`.signup`, `id="erken-erisim"`), **Alt bilgi** (`.footer`).
+Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde `/app/register.html`'e giden "Hesap oluştur" butonu ve `/app/login.html`'e giden ikincil "Giriş yap" butonu), **Tanıdık geldi mi?** (`.problem`, mesajlaşma baloncukları; gerçek bir uygulamayı taklit etmez, logo veya marka kullanılmaz), **Nasıl çalışır?** (`.steps`), **Kimler için?** (`.audience`), **Hesabını oluştur** (`.start`, `id="start"`; aynı iki bağlantı), **Alt bilgi** (`.footer`).
 
-- `signup-form.js` klasik script olarak kalır (ES modülü değil), böylece sayfa diskten açıldığında da çalışır. Formu sayfadan ayrılmadan gönderir. Sonucu formun altında (`.signup__status`) ya da form yerine teşekkür mesajıyla gösterir. Fonksiyonlarını test için `window.RitmaSignup` altında açar.
-- Erken erişim formu backend'e bağlı değildir. Form servisi seçilince `.signup__form` öğesinin `action` değerine servisin `https://` adresi yazılır. Adres boşken form gönderilirse "Kayıt henüz açık değil" mesajı gösterilir.
+- Sayfada form ve JavaScript yoktur. Eski erken erişim formu (`signup-form.js`) hiçbir servise bağlı olmadığı ve gerçek kayıtla çeliştiği için 2026-12-18'de kaldırıldı; frontend testleri formun geri gelmediğini kontrol eder.
 - Sayfa yalnızca `theme.css` ve `landing.css` yükler; `ui.css`'teki `.button--ghost` gibi sınıflar burada yoktur, gereken stil `landing.css`'e eklenir.
-- "Giriş yap" bağlantısı mutlak yoldur, sayfa diskten açılınca çalışmaz (bilerek kabul edildi).
+- "Hesap oluştur" ve "Giriş yap" bağlantıları mutlak yoldur, sayfa diskten açılınca çalışmaz (bilerek kabul edildi).
 
 ## Teknoloji
 
@@ -71,9 +73,9 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde erken erişim
   - **İşaret tablosu:** testler tabloları yalnızca `public.ritma_test_database_marker` tablosu olan veritabanında siler; tablo yoksa hiçbir şey silmeden durur. Bu tabloyu kullanıcı test veritabanına bir kez elle ekler (`CREATE TABLE ritma_test_database_marker ();`). Testler onu hiçbir zaman oluşturmaz ya da silmez; Claude da eklemez.
   - Test sunucuları `RitmaFactory`'den türer; bağlantıyı her zaman kendisi verir (boş = bellek) ve uygulama onaylı test veritabanı dışında bir veritabanı kaydederse test bağlantı açılmadan durur (`DatabaseIsolationTests`). Testler geliştirme veritabanına asla bağlanmamalıdır.
   - Çalışan geliştirme API'si `bin` klasörünü kilitlerse testler `--artifacts-path <geçici-klasör>` ile ayrı klasöre derlenir.
+  - Yeni bir migration, `TestDatabase.ResetAsync(bağlantı, "00N_…")` ile o betikten önceki şemaya kurulup eski veriyle denenir (örnek: `Migration003Tests`).
 - **Frontend testleri:** `dotnet test frontend/Ritma.Frontend.sln`.
 - **Tarayıcı testleri:** test sayfaları tarayıcıda açılır, en altta "N/N geçti" yazar. Başsız çalıştırmak için (Git Bash; `msedge` PATH'te değildir): `"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --disable-gpu --user-data-dir="$(cygpath -m "$(mktemp -d)")" --virtual-time-budget=5000 --dump-dom "<adres>"` ve çıktıda `id="summary"` aranır. `--dump-dom` iframe içeriğini göstermez; başarısız testler `li.fail` satırlarında okunur. Dosyalar `frontend/src/Ritma.Frontend/wwwroot/tests/` altındadır, sunucu üzerinden `/tests/...` adresiyle açılır.
-  - `signup-form.test.html`: dosyadan (`file:///`) da açılabilir.
   - `shared.test.html`: sunucu üzerinden açılır.
   - `panel.e2e.html`: iki sunucu açıkken uçtan uca testler. Parametreler: `suite=today,clients,calendar,booking` ve `w=` (iframe genişliği, varsayılan 1280; mobil için `w=360`). Daha uzun bir `--virtual-time-budget` (ör. 60000) gerekir. `suite` verilmezse yalnızca `today` çalışır. Temizlik randevuları silmez, iptal eder; eklenen müşteriler sunucu kapanana kadar kalır. `today` testleri için bugün 17:00–23:30 arasında 60 dakikalık boş bir aralık gerekir. İstek sınırına takılmamak için iki E2E çalıştırması arasında bir dakika beklenir.
   - Ekran görüntüsü: başsız Edge `--window-size=360,…` ile sayfayı daha geniş çizip 360'ta kırpar, sayfa sağdan kesik görünür. Dar ekran görüntüsü için sayfa 360 piksel genişliğinde bir iframe içinde açılır.
@@ -83,29 +85,36 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde erken erişim
   - Geliştirme API'si `bin`'i kilitliyse test sunucusu `--artifacts-path` çıktısındaki DLL'den açılır: `dotnet <geçici-klasör>/bin/Ritma.Api/debug/Ritma.Api.dll --urls …` (ayarların okunması için komut `backend/src/Ritma.Api` klasöründen çalıştırılır; frontend için de aynısı).
 - **Linkten randevu uç noktaları (elle deneme):** `GET /api/public/providers/{slug}` ve `/slots`, `POST /api/public/providers/{slug}/bookings` (`start`, `fullName`, `phone`, `email`), `GET /api/public/bookings/{token}`, `POST /api/public/bookings/{token}/cancel` (gövde `{}`).
 - **Sunucunun hazır olmasını beklemek (Git Bash):** `curl -s --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null -w "%{http_code}\n" <adres>`. Frontend için `http://localhost:5098/`, API için `http://localhost:5099/api/public/providers/demo-danisman`; ikisi de `200` dönünce testler başlatılır. API'nin kök adresi (`/`) 404 döner.
+- **Canlı (Azure F1) adresleri denemek:** `curl -s -m 120 -o /dev/null -w "%{http_code}\n" <adres>`; her adres bir kez denenir. Uyuyan uygulamanın ilk yanıtı bizim gözlemimizde 40–70 saniye sürdü (platform garantisi değil), sonraki istekler 1–2 saniye.
 - **Sunucuyu durdurmak:** Önce sürecin gerçekten Ritma sunucusu olduğu doğrulanır (PID, komut satırında `Ritma.Api` ya da `Ritma.Frontend`, dinlediği port). Önce normal kapatma denenir (`taskkill /PID <pid>`, `/F` olmadan). Sunucu konsol uygulaması olduğu için bu reddedilirse ve kapatmak gerçekten gerekiyorsa yalnızca o PID `/F` ile kapatılır; `/T` kullanılmaz. Başka uygulamaların süreçlerine (diğer .NET, MSBuild, Visual Studio, Windows) dokunulmaz.
   - PID, Git Bash'te `netstat -ano | grep ":5099" | grep LISTEN` ile bulunur; PowerShell'de `Get-CimInstance Win32_Process -Filter "ProcessId=<pid>" | Format-List Name,CommandLine` ile doğrulanır. Süreç adları `Ritma.Api.exe` (test portu 5099) ve `Ritma.Frontend.exe` (test portu 5098). `/F` ile kapatılan sunucunun arka plan görevi "failed" (çıkış kodu 1) görünebilir; kapatma bilerek yapıldıysa bu tek başına hata sayılmaz.
 - **İstek logu:** `env "Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics=Information" dotnet run …`. Adında nokta olan değişken Bash'te `VAR=x` biçimiyle verilemez. Bu log istek yolunu ve sorgusunu yazar, yani iptal anahtarı ya da müşteri arama metni içerebilir; paylaşılmadan önce bunlar temizlenir.
 - **Python yok:** `python` çalışmaz (Microsoft Store kısayoluna düşer). Metin düzenlemek için Edit/Write ya da `sed` kullanılır.
 - **Git Bash'te Türkçe:** uygulama loglarındaki Türkçe harfler bozuk görünür (`yaln�zca`); logda Türkçe harf içermeyen bir parça aranır (ör. `grep "Ritma.Database"`). Türkçe metindeki `'` (ör. `API'nin`) `sed`'in tek tırnağını bozar; böyle düzenlemeler Edit ile yapılır.
 - **Yayın çıktısı:** `dotnet publish frontend/src/Ritma.Frontend -c Release -o <geçici-klasör>`. Çıktıda `wwwroot/index.html` ve `wwwroot/css/` bulunur, `wwwroot/tests/` bulunmaz.
+- **CI (GitHub Actions):** `main`'e `backend/**` girince API'yi, `frontend/**` girince frontend'i test eder ve Azure'a (`ritma-api`, `ritma-frontend`) OIDC ile yükler. CI'da `ConnectionStrings__RitmaTest=-` verilir, PostgreSQL testleri atlanır. Actions'ın yeşil olması uygulamanın açıldığını göstermez; adres ayrıca denenir.
 
 ## Kurallar
 
-- **Dosya, klasör, sınıf ve uç nokta adları İngilizce olur** (ör. `signup-form.js`, `images/`). Yeni proje ve klasör adlarında `frontend`/`Frontend` kullanılır, `web`/`Web` kullanılmaz. Kullanıcının gördüğü yazılar Türkçe kalır.
+- **Dosya, klasör, sınıf ve uç nokta adları İngilizce olur** (ör. `page-error.js`, `images/`). Yeni proje ve klasör adlarında `frontend`/`Frontend` kullanılır, `web`/`Web` kullanılmaz. Kullanıcının gördüğü yazılar Türkçe kalır.
 - CSS sınıf adları mevcut düzene uyar: `bolum__parca` biçiminde, İngilizce (ör. `hero__title`, `booking__day`).
-- **CSS HTML'den ayrıdır:** HTML dosyalarında `<style>` etiketi ve `style="..."` özelliği bulunmaz (frontend testleri bunu kontrol eder). Ürün CSS'i `wwwroot/css/` içindedir; test sayfalarının CSS'i `wwwroot/tests/css/` içindedir ve yayınlanmaz. Tanıtım sayfası ve `signup-form.test.html` diskten açılabilsin diye göreli CSS yolu, diğer sayfalar `/css/...` kullanır. Tek istisna: `calendar.js` saat çizgilerinin ve randevuların hesaplanan `top` ve `height` değerlerini satır içi verir; takvimin sabit stilleri `app.css` içindedir.
+- **CSS HTML'den ayrıdır:** HTML dosyalarında `<style>` etiketi ve `style="..."` özelliği bulunmaz (frontend testleri bunu kontrol eder). Ürün CSS'i `wwwroot/css/` içindedir; test sayfalarının CSS'i `wwwroot/tests/css/` içindedir ve yayınlanmaz. Tanıtım sayfası diskten açılabilsin diye göreli CSS yolu, diğer sayfalar `/css/...` kullanır. Tek istisna: `calendar.js` saat çizgilerinin ve randevuların hesaplanan `top` ve `height` değerlerini satır içi verir; takvimin sabit stilleri `app.css` içindedir.
 - Yeni renkler doğrudan yazılmaz; `:root` değişkeni olarak eklenir. Genel renkler `wwwroot/css/theme.css`, panel ve rezervasyona özgü olanlar (randevu durumları vb.) `wwwroot/css/ui.css` içindedir. Butonlar ortak `.button` sınıfını kullanır.
 - Sayfalar mobilde de düzgün görünmeli ve klavyeyle kullanılabilmeli.
 - `Ritma.Core` ASP.NET Core türü kullanmaz. Depo arayüzleri Core'da, uygulamaları Infrastructure'dadır.
 - Bir sağlayıcı yalnızca kendi verisini görebilir. Aynı saate iki randevu yazılamaz. İptal linkleri tahmin edilemez olmalıdır.
+- **Müşteri alanları ve eşleştirme:** yalnızca ad soyad ve telefon zorunludur; e-posta, doğum tarihi ve cinsiyet isteğe bağlıdır, doldurulursa kontrol edilir (boş e-posta `null` saklanır). Müşteri **sağlayıcı + normalize telefon + `TextFolding.Fold` ile sadeleştirilmiş tam ad** ile tekildir (veritabanında `clients_provider_phone_name_key`). Aynı telefonla farklı adlı kişiler ayrı müşteridir; panel bunu `sharesPhone` ile yalnızca bilgi olarak gösterir. Linkten randevu var olan müşterinin kaydını **değiştirmez**; formda yazılan ad ve e-posta randevuda (`BookedName`, `BookedEmail`) saklanır.
 - Tarih ve saatler İstanbul'a göre yorumlanır: backend'de `RitmaTime` ve `TimeProvider` (`DateTime.Now` değil), sayfalarda `shared/dates.js` kullanılır. API'ye gönderilen tarih-saatte ofset zorunludur (ör. `+03:00`).
 - Randevu çakışma kontrolü ve kayıt aynı `IProviderLock` kilidi içinde yapılır.
-- **Veritabanı şeması:** tablolar `backend/src/db/migrations/NNN_aciklama.sql` betikleriyle kurulur (`Ritma.Infrastructure`'a gömülü kaynak). API açılışta bağlantı varsa `SELECT 1` çalıştırır, sonra `schema_migrations`'ta kaydı olmayan betikleri tek işlemde sırayla çalıştırır; sonuç `Ritma.Database` loguna yazılır. **Çalışmış bir betik değiştirilmez**, değişiklik yeni numaralı betikle yapılır. Bağlantı hatası loglarında yalnızca `DatabaseErrors`'ın sabit nedenleri yazılır; istisna nesnesi ve mesajı loga verilmez (Npgsql mesajları sunucu adı ve parola içerebilir).
+- **Veritabanı şeması:** tablolar `backend/src/db/migrations/NNN_aciklama.sql` betikleriyle kurulur (`Ritma.Infrastructure`'a gömülü kaynak). API açılışta bağlantı varsa `SELECT 1` çalıştırır, sonra `schema_migrations`'ta kaydı olmayan betikleri tek işlemde sırayla çalıştırır; sonuç `Ritma.Database` loguna yazılır. **Çalışmış bir betik değiştirilmez**, değişiklik yeni numaralı betikle yapılır. Bağlantı hatası loglarında yalnızca `DatabaseErrors`'ın sabit nedenleri yazılır; istisna nesnesi ve mesajı loga verilmez (Npgsql mesajları sunucu adı ve parola içerebilir). Açılışta betiklerden sonra `ClientNameRepair`, `full_name_folded` değeri boş kalmış eski müşterileri doldurur.
+- **Çalışma sırasındaki veritabanı hataları:** `DatabaseErrorMiddleware` her `DbException`'ı 503 ve sabit Türkçe mesaja çevirir; `Ritma.Database` loguna yalnızca HTTP metodu ve sabit neden yazılır (yol, sorgu, istisna yazılmaz). Kimlik doğrulamadan önce çalışır, Development'taki hata sayfasına da düşmez.
 - Servisler `Result<T>` döner; API hataları `Problems` ile `{ title, status, errors?, detail? }` biçiminde verilir. İstekteki tarih ve saatler metin olarak alınıp `InputParsing` ile ayrıştırılır.
 - `/api` altındaki POST/PUT istekleri gövde boş olsa da JSON olmalıdır, yoksa 415 döner (CSRF koruması). Sayfalarda istekler `shared/api.js` ile yapılır.
 - Kayıt, giriş ve linkten randevu alma IP başına ortak bir istek sınırına tabidir (`RateLimiting:PermitPerMinute`: varsayılan 10, Development'ta 120); aşılırsa 429 döner.
 - API testleri `RitmaFactory` ile "Testing" ortamında ve bellek modunda çalışır: saat 2026-12-01 09:00'a (+03:00) sabittir, demo verisi yüklenmez. PostgreSQL testleri `PostgresFactory` ve `[PostgresFact]` kullanır, `Postgres` koleksiyonunda sırayla çalışır. Bunun dışında bir ortam ya da istek sınırı gerekiyorsa factory'den türetilir. Frontend testleri `FrontendFactory` ile gerçek bir port açar ve yerel sahte API (`FakeApi`) kullanır.
+- Bellek içi depolar kayıtlı nesnenin kendisini döndürür: bir testte sonraki güncelleme önceki sonucun (`ok.Value`) alanlarını da değiştirir; her kontrol bir sonraki güncellemeden önce yapılır.
+- API testlerinde çerezli istemci `TestClient.NewClient` ile kurulur. Çerez süresini sahte saate göre değerlendiren `FakeClockCookieHandler` kullanılır; yerleşik `HandleCookies` gerçek saate baktığı için sabit test tarihinden 7 gün sonra oturum düşer.
+- Yayın Linux'ta çalışır: dosya ve yol adlarında büyük-küçük harf birebir tutmalıdır.
 - E2E testleri oluşturdukları veriyi `trackAppointment()` ya da `onCleanup()` ile kaydeder; her grubun sonunda geri alınır. Önceki testin ürettiği değere `needs()` ile bağlanılır.
 - DOM'da içerik değiştirmek için `shared/dom.js` içindeki `fill()` kullanılır; yerleşik `append()` `null` değerini "null" metni olarak yazar.
 - `wwwroot/r/` altındaki dosyalar uzantılı olur; uzantısız adlar `/r/{slug}` rotasına düşer. Rota kısıtları: slug `^[a-z0-9-]+$`, iptal anahtarı `^[A-Za-z0-9_-]+$`.
@@ -129,13 +138,16 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde erken erişim
 - Bu kural Superpowers planları ve becerileri (writing-plans, executing-plans, subagent-driven-development, finishing-a-development-branch vb.) için de geçerlidir. Planda "Commit" adımı olsa bile kullanıcıya sorulmadan commit atılmaz.
 - "Merge et" isteği PR demektir: PR sayfası açılır, PR'ı kullanıcı oluşturup merge eder. Main'e doğrudan push yalnızca kullanıcı açıkça "doğrudan merge" derse yapılır.
 - `gh` kurulu değil. PR için `https://github.com/sevgiiaykir/ritma/compare/main...<dal>?quick_pull=1&title=…&body=…` adresi tarayıcıda açılır, PR'ı kullanıcı oluşturur. Bu da ayrı onayla yapılır. Açıklama PowerShell'de dosyadan UTF-8 okunur, başlık ve açıklama `[uri]::EscapeDataString` ile kodlanır, adres `Start-Process` ile açılır. Başlıktaki Türkçe karakterler `[char]0x…` ile yazılır. Adres 8.000 karakteri geçerse açılmaz, açıklama kısaltılır (bu sınır bir önlemdir, test edilmedi).
+- `main`'e merge Azure'a otomatik yayın başlatır; merge onayı aynı zamanda yayın onayıdır.
 
 ## Bilinen sorunlar
 
 - Dört E2E grubu başsız Edge'de birlikte çalışınca bazen bir istek "Failed to fetch" ile düşüyor. **Kök nedeni henüz bilinmiyor**; uygulama mantığından kaynaklandığına dair bulgu yok ve çözülmüş sayılmamalı. Hata kodunu (`net::ERR_…`) görmek için Edge `--enable-logging=stderr` ile çalıştırılır.
-- Rezervasyon ve iptal sayfaları ilk açılışta her hatayı (502/504 dahil) "bulunamadı" olarak gösteriyor. Düzeltilmesi kullanıcının kararını bekliyor.
 - Frontend `ProxyTests.Method_IsPreserved` yaklaşık 3 çalıştırmada bir "IServerAddressesFeature.Addresses cannot be modified after the server has started" hatasıyla düşüyor. Hata uygulama kodundan değil test altyapısından (`FrontendFactory`) geliyor; test tekrar çalıştırılır. Düzeltilmedi.
-- Uygulama çalışırken oluşan veritabanı hataları (`NpgsqlException`) yakalanmıyor; mesajı loga ve Development'ta yanıta sunucu ve kullanıcı adıyla düşebilir. Yalnızca API'nin açılışı `DatabaseErrors` ile korunuyor. Düzeltme kullanıcının kararını bekliyor.
+- Azure MCP (`azure-dnx`) ile 2026-12-13 oturumunda, bu abonelikte görülenler (kalıcı kısıt olduğu doğrulanmadı): `tenant` verilmeyince abonelik listesi boş geldi. `appservice_webapp_get` kota durdurmasını `Running` gösterdi; durum portalda okunur. `arm` araçları "unexpected error" verdi, App Service tanılamaları boş tablo döndürdü. `appservice_webapp_settings_get-appsettings` ayar değerlerini (bağlantı değeri dahil) döndürür, kullanılmaz.
+- Azure F1'de iki uygulama ilk yayından sonra `QuotaExceeded` (403) durumuna geçti; görünen CPU, bellek ve veri kullanımı sınırların çok altındaydı. Bağlantı değerindeki tırnaklar kaldırıldıktan sonra 2026-12-18'de iki uygulama da çalışıyordu. **Kota durumunun kök nedeni doğrulanmadı.** Ayrıntı: `docs/deployment/azure-session-handoff.md`.
+- Azure'da `ConnectionStrings__Ritma` tırnaksız ve `Host=…;Database=…;Username=…;Password=…;SSL Mode=Require` biçiminde girilir; tırnaklı değer ya da `postgresql://` adresi API'nin açılmasını engeller.
+- Azure MCP sorgularında `tenant` parametresi verilmelidir; tenant ID portalda (Microsoft Entra ID → Overview) bulunur ve gizli değer değildir.
 
 ## Yasaklar
 

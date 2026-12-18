@@ -3,6 +3,7 @@ import { apiGet, apiPost, ApiError } from "/shared/api.js";
 import { h, clear, fill, showFieldErrors } from "/shared/dom.js";
 import { isoDateOf, timeOf } from "/shared/dates.js";
 import { formatDayTitle, formatShortDay, weekdayShort } from "/shared/format.js";
+import { showLoadError } from "/r/page-error.js";
 
 const root = document.getElementById("booking");
 const slug = decodeURIComponent(location.pathname.replace(/^\/r\//, "").replace(/\/$/, ""));
@@ -13,15 +14,14 @@ const state = { provider: null, days: [], date: null, start: null };
 async function start() {
   try {
     state.provider = await apiGet(`/api/public/providers/${encodeURIComponent(slug)}`, NO_REDIRECT);
+    document.title = `${state.provider.displayName} için randevu al — Ritma`;
+    await loadSlots();
   } catch (err) {
-    fill(root,
-      h("h1", { class: "booking__title" }, "Bu rezervasyon linki bulunamadı."),
-      h("p", { class: "muted" }, "Linki size gönderen kişiden kontrol etmesini isteyin."),
-    );
-    return;
+    showLoadError(root, err, {
+      title: "Bu rezervasyon linki bulunamadı.",
+      hint: "Linki size gönderen kişiden kontrol etmesini isteyin.",
+    }, start);
   }
-  document.title = `${state.provider.displayName} için randevu al — Ritma`;
-  await loadSlots();
 }
 
 async function loadSlots(notice) {
@@ -110,7 +110,7 @@ function detailsForm() {
     h("h2", { class: "booking__step" }, `3. Bilgileriniz · ${formatDayTitle(state.date)}, ${timeOf(state.start)}`),
     field("Ad soyad", { id: "b-fullName", name: "fullName", autocomplete: "name", required: true }),
     field("Cep telefonu", { id: "b-phone", name: "phone", type: "tel", autocomplete: "tel", placeholder: "05xx xxx xx xx", required: true }),
-    field("E-posta", { id: "b-email", name: "email", type: "email", autocomplete: "email", required: true }),
+    field("E-posta (isteğe bağlı)", { id: "b-email", name: "email", type: "email", autocomplete: "email" }),
     message,
     h("button", { class: "button", type: "submit" }, "Randevu al"),
   );

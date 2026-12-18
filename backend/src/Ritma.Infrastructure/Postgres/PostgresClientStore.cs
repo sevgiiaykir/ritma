@@ -22,8 +22,8 @@ public sealed class PostgresClientStore(NpgsqlDataSource dataSource) : IClientSt
     public async Task<Client?> FindAsync(Guid providerId, Guid id) =>
         (await QueryAsync("WHERE provider_id = $1 AND id = $2", providerId, id)).FirstOrDefault();
 
-    public async Task<Client?> FindByPhoneAsync(Guid providerId, string normalizedPhone) =>
-        (await QueryAsync("WHERE provider_id = $1 AND phone = $2", providerId, normalizedPhone)).FirstOrDefault();
+    public Task<IReadOnlyList<Client>> ListByPhoneAsync(Guid providerId, string normalizedPhone) =>
+        QueryAsync("WHERE provider_id = $1 AND phone = $2 ORDER BY created_at, id", providerId, normalizedPhone);
 
     public Task<IReadOnlyList<Client>> SearchAsync(Guid providerId, string? query, int limit)
     {

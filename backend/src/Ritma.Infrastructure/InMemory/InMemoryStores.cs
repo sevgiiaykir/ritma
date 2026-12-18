@@ -31,18 +31,34 @@ public sealed class InMemoryProviderStore : IProviderStore
 public sealed class InMemoryClientStore : IClientStore
 {
     private readonly ConcurrentDictionary<Guid, Client> _items = new();
+    private readonly Lock _writeLock = new();
 
+    // Veritabanındaki (provider_id, phone, full_name_folded) tekil indeksinin karşılığı.
     public Task AddAsync(Client client)
     {
-        _items[client.Id] = client;
+        lock (_writeLock)
+        {
+            var folded = TextFolding.Fold(client.FullName);
+            if (_items.Values.Any(c => c.Id != client.Id && c.ProviderId == client.ProviderId
+                && c.Phone == client.Phone && TextFolding.Fold(c.FullName) == folded))
+            {
+                throw new StoreConflictException(StoreConflict.ClientPhone);
+            }
+
+            _items[client.Id] = client;
+        }
+
         return Task.CompletedTask;
     }
 
     public Task<Client?> FindAsync(Guid providerId, Guid id) => Task.FromResult(
         _items.TryGetValue(id, out var c) && c.ProviderId == providerId ? c : null);
 
-    public Task<Client?> FindByPhoneAsync(Guid providerId, string normalizedPhone) => Task.FromResult(
-        _items.Values.FirstOrDefault(c => c.ProviderId == providerId && c.Phone == normalizedPhone));
+    public Task<IReadOnlyList<Client>> ListByPhoneAsync(Guid providerId, string normalizedPhone) =>
+        Task.FromResult<IReadOnlyList<Client>>(_items.Values
+            .Where(c => c.ProviderId == providerId && c.Phone == normalizedPhone)
+            .OrderBy(c => c.CreatedAt)
+            .ToList());
 
     public Task<IReadOnlyList<Client>> SearchAsync(Guid providerId, string? query, int limit)
     {
