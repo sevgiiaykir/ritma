@@ -5,7 +5,12 @@ public sealed class Provider
     public Guid Id { get; set; }
     public string Email { get; set; } = "";
     public string DisplayName { get; set; } = "";
-    public string PasswordHash { get; set; } = "";
+    /// <summary>Google ile açılan hesapta null olabilir; o hesaba parolayla girilemez.</summary>
+    public string? PasswordHash { get; set; }
+
+    /// <summary>Google'ın değişmeyen kullanıcı numarası (sub). Google bağlı değilse null.</summary>
+    public string? GoogleSubject { get; set; }
+
     public string Slug { get; set; } = "";
     public int SessionLengthMinutes { get; set; } = 50;
     public WorkingHours WorkingHours { get; set; } = WorkingHours.Default;

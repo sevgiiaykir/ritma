@@ -8,10 +8,22 @@ namespace Ritma.Infrastructure.InMemory;
 public sealed class InMemoryProviderStore : IProviderStore
 {
     private readonly ConcurrentDictionary<Guid, Provider> _items = new();
+    private readonly Lock _writeLock = new();
 
     public Task AddAsync(Provider provider)
     {
-        _items[provider.Id] = provider;
+        lock (_writeLock)
+        {
+            // Veritabanındaki google_subject tekil indeksinin karşılığı.
+            if (provider.GoogleSubject is not null
+                && _items.Values.Any(p => p.Id != provider.Id && p.GoogleSubject == provider.GoogleSubject))
+            {
+                throw new StoreConflictException(StoreConflict.ProviderGoogle);
+            }
+
+            _items[provider.Id] = provider;
+        }
+
         return Task.CompletedTask;
     }
 
@@ -19,6 +31,9 @@ public sealed class InMemoryProviderStore : IProviderStore
 
     public Task<Provider?> FindByEmailAsync(string email) => Task.FromResult(
         _items.Values.FirstOrDefault(p => string.Equals(p.Email, email, StringComparison.OrdinalIgnoreCase)));
+
+    public Task<Provider?> FindByGoogleSubjectAsync(string subject) => Task.FromResult(
+        _items.Values.FirstOrDefault(p => p.GoogleSubject == subject));
 
     public Task<Provider?> FindBySlugAsync(string slug) => Task.FromResult(
         _items.Values.FirstOrDefault(p => p.Slug == slug));

@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Google ile giriş sayfaları testleri</title>
+  <link rel="stylesheet" href="css/unit.css">
+</head>
+<body>
+  <h1>Google ile giriş sayfaları testleri</h1>
+  <p>Bu sayfa sunucu üzerinden açılmalı: <code>http://localhost:5030/tests/google.test.html</code>. API ve Google taklit edilir.</p>
+  <ul id="results"></ul>
+  <p id="summary">Çalışıyor…</p>
+  <div id="stage"></div>
+
+  <script type="module">
+    const results = document.getElementById("results");
+    const summary = document.getElementById("summary");
+    const stage = document.getElementById("stage");
+    const tests = [];
+    const test = (name, fn) => tests.push({ name, fn });
+    const eq = (actual, expected) => {
+      const a = JSON.stringify(actual);
+      const e = JSON.stringify(expected);
+      if (a !== e) throw new Error(`beklenen ${e}, gelen ${a}`);
+    };
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    let ApiError, initGoogleButton, runGoogleReturn;
+    try {
+      ({ ApiError } = await import("/shared/api.js"));
+      ({ initGoogleButton } = await import("/app/google-button.js"));
+      ({ runGoogleReturn } = await import("/app/google-return.js"));
+    } catch (err) {
+      summary.textContent = "0/1 geçti";
+      const li = document.createElement("li");
+      li.className = "fail";
+      li.textContent = "✗ modüller yüklenemedi: " + err.message;
+      results.append(li);
+      throw err;
+    }
+
+    /** Çağrıları sırayla `log`a yazan sahte tarayıcı. Yanıt bir Error ise fırlatılır. */
+    function fake(answers) {
+      const log = [];
+      const answer = async (path) => {
+        const queue = answers[path];
+        const value = Array.isArray(queue) ? queue.shift() : queue;
+        if (value instanceof Error) throw value;
+        if (value === undefined) throw new Error("beklenmeyen istek: " + path);
+        return value;
+      };
+      return {
+        log,
+        get: (path) => { log.push("GET " + path); return answer(path); },
+        post: (path, body) => { log.push(`POST ${path} ${JSON.stringify(body ?? null)}`); return answer(path); },
+        go: (url) => log.push("go " + url),
+        cleanUrl: () => log.push("cleanUrl"),
+        wait: async () => { log.push("wait"); },
+      };
+    }
+    const container = () => {
+      const div = document.createElement("div");
+      div.hidden = true;
+      stage.replaceChildren(div);
+      return div;
+    };
+
+    test("özellik kapalıyken buton görünmez", async () => {
+      const box = container();
+      await initGoogleButton(box, fake({ "/api/auth/google": { enabled: false } }));
+      eq([box.hidden, box.children.length], [true, 0]);
+    });
+
+    test("uyuyan API sonraki denemede cevap verirse buton görünür", async () => {
+      const box = container();
+      const env = fake({ "/api/auth/google": [new ApiError(504, null), new ApiError(504, null), { enabled: true }] });
+      await initGoogleButton(box, env);
+      eq([box.hidden, box.querySelector("button").textContent, env.log.filter((l) => l.startsWith("wait")).length], [false, "Google ile devam et", 2]);
+    });
+
+    test("API hiç cevap vermezse açıklama ve çalışan bir tekrar deneme butonu çıkar", async () => {
+      const box = container();
+      const down = new ApiError(502, null);
+      await initGoogleButton(box, fake({ "/api/auth/google": [down, down, down, down, { enabled: true }] }));
+      eq([box.hidden, box.querySelector("[role=status]").textContent, box.querySelector("button").textContent],
+        [false, "Google ile giriş şu anda yüklenemedi.", "Tekrar dene"]);
+      box.querySelector("button").click();
+      await settle();
+      eq(box.querySelector("button").textContent, "Google ile devam et");
+    });
+
+    test("tekrar denemede özellik kapalı çıkarsa alan gizlenir", async () => {
+      const box = container();
+      const down = new ApiError(502, null);
+      await initGoogleButton(box, fake({ "/api/auth/google": [down, down, down, down, { enabled: false }] }));
+      box.querySelector("button").click();
+      await settle();
+      eq(box.hidden, true);
+    });
+
+    test("bağlama süresi dolduysa parola formu kapanır, giriş bağlantısı çıkar", async () => {
+      const box = container();
+      await runGoogleReturn(box, "?code=k&state=s", fake({
+        "/api/auth/google/callback": { status: "passwordRequired", email: "ayse@test.tr" },
+        "/api/auth/google/link": new ApiError(400, { title: "Tamamlanamadı" }),
+      }));
+      box.querySelector("form").requestSubmit();
+      await settle();
+      eq([box.querySelector("form"), box.querySelector("[role=alert]").textContent, box.querySelector("a").getAttribute("href")],
+        [null, "Tamamlanamadı", "/app/login.html"]);
+    });
+
+    test("buton Google adresine götürür, çift tıklama tek istek gönderir", async () => {
+      const box = container();
+      const env = fake({ "/api/auth/google": { enabled: true }, "/api/auth/google/start": { url: "https://google.test/x" } });
+      await initGoogleButton(box, env);
+      const button = box.querySelector("button");
+      eq([box.hidden, button.textContent], [false, "Google ile devam et"]);
+      button.click();
+      button.click();
+      await settle();
+      eq(env.log, ["GET /api/auth/google", "POST /api/auth/google/start null", "go https://google.test/x"]);
+    });
+
+    test("başlatma hatası gösterilir, buton yeniden kullanılabilir", async () => {
+      const box = container();
+      await initGoogleButton(box, fake({ "/api/auth/google": { enabled: true }, "/api/auth/google/start": new ApiError(429, { title: "Çok fazla deneme" }) }));
+      box.querySelector("button").click();
+      await settle();
+      eq([box.querySelector("[role=alert]").textContent, box.querySelector("button").disabled], ["Çok fazla deneme", false]);
+    });
+
+    test("başarılı dönüş önce adresi temizler, sonra panele geçer", async () => {
+      const env = fake({ "/api/auth/google/callback": { status: "signedIn" } });
+      await runGoogleReturn(container(), "?state=s1&code=k1&scope=x", env);
+      eq(env.log, ["cleanUrl", 'POST /api/auth/google/callback {"code":"k1","state":"s1"}', "go /app/"]);
+    });
+
+    test("parola gerekiyorsa sorulur; yanlıştan sonra doğru parola bağlar", async () => {
+      const box = container();
+      const env = fake({
+        "/api/auth/google/callback": { status: "passwordRequired", email: "ayse@test.tr" },
+        "/api/auth/google/link": [new ApiError(401, { title: "Parola hatalı." }), { id: "1" }],
+      });
+      await runGoogleReturn(box, "?code=k&state=s", env);
+      eq(box.textContent.includes("ayse@test.tr"), true);
+      const input = box.querySelector("input[type=password]");
+      input.value = "yanlis";
+      box.querySelector("form").requestSubmit();
+      await settle();
+      eq([box.querySelector("[role=alert]").textContent, box.querySelector("button").disabled], ["Parola hatalı.", false]);
+      input.value = "dogru";
+      box.querySelector("form").requestSubmit();
+      await settle();
+      eq(env.log.slice(-3), ['POST /api/auth/google/link {"password":"yanlis"}', 'POST /api/auth/google/link {"password":"dogru"}', "go /app/"]);
+    });
+
+    test("e-posta metin olarak yazılır, HTML sayılmaz", async () => {
+      const box = container();
+      await runGoogleReturn(box, "?code=k&state=s", fake({ "/api/auth/google/callback": { status: "passwordRequired", email: "<img id=x>@test.tr" } }));
+      eq(box.querySelector("img"), null);
+    });
+
+    test("vazgeçince açıklama ve giriş bağlantısı çıkar, API çağrılmaz", async () => {
+      const box = container();
+      const env = fake({});
+      await runGoogleReturn(box, "?error=access_denied&state=s", env);
+      eq([box.querySelector("[role=alert]").textContent, box.querySelector("a").getAttribute("href"), env.log],
+        ["Google ile giriş iptal edildi.", "/app/login.html", ["cleanUrl"]]);
+    });
+
+    test("API hatası gösterilir", async () => {
+      const box = container();
+      await runGoogleReturn(box, "?code=k&state=s", fake({ "/api/auth/google/callback": new ApiError(400, { title: "Tamamlanamadı" }) }));
+      eq(box.querySelector("[role=alert]").textContent, "Tamamlanamadı");
+    });
+
+    test("sayfa yenilenirse oturum varsa panele, yoksa girişe gider", async () => {
+      const open = fake({ "/api/auth/me": { id: "1" } });
+      await runGoogleReturn(container(), "", open);
+      const closed = fake({ "/api/auth/me": new ApiError(401, null) });
+      await runGoogleReturn(container(), "", closed);
+      eq([open.log.at(-1), closed.log.at(-1)], ["go /app/", "go /app/login.html"]);
+    });
+
+    let passed = 0;
+    for (const { name, fn } of tests) {
+      const li = document.createElement("li");
+      try {
+        await fn();
+        passed++;
+        li.className = "pass";
+        li.textContent = "✓ " + name;
+      } catch (err) {
+        li.className = "fail";
+        li.textContent = "✗ " + name + ": " + err.message;
+      }
+      results.append(li);
+    }
+    stage.replaceChildren();
+    summary.textContent = `${passed}/${tests.length} geçti`;
+  </script>
+</body>
+</html>

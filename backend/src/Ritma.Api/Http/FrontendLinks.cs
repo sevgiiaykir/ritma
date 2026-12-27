@@ -9,4 +9,7 @@ public sealed class FrontendLinks(Uri baseUrl)
     public string Booking(string slug) => $"{_origin}/r/{slug}";
 
     public string Cancel(string token) => $"{_origin}/r/iptal/{token}";
+
+    /// <summary>Google girişinden dönülen sayfa; Google Cloud kaydındaki dönüş adresiyle birebir aynı olmalıdır.</summary>
+    public string GoogleReturn => $"{_origin}/app/google.html";
 }

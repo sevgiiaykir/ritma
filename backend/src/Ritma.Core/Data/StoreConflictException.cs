@@ -5,6 +5,8 @@ public enum StoreConflict
 {
     ProviderEmail,
     ProviderSlug,
+    /// <summary>Google hesabı başka bir sağlayıcıya bağlı.</summary>
+    ProviderGoogle,
     /// <summary>Aynı sağlayıcıda aynı telefon ve aynı sadeleştirilmiş ad.</summary>
     ClientPhone,
     AppointmentOverlap,

@@ -56,9 +56,9 @@ public static class AuthEndpoints
         return api;
     }
 
-    private static object Profile(Provider p) => new { id = p.Id, email = p.Email, displayName = p.DisplayName, slug = p.Slug };
+    internal static object Profile(Provider p) => new { id = p.Id, email = p.Email, displayName = p.DisplayName, slug = p.Slug };
 
-    private static Task SignInAsync(HttpContext http, Provider provider) => http.SignInAsync(
+    internal static Task SignInAsync(HttpContext http, Provider provider) => http.SignInAsync(
         CookieAuthenticationDefaults.AuthenticationScheme,
         CurrentProvider.Principal(provider.Id, CookieAuthenticationDefaults.AuthenticationScheme),
         new AuthenticationProperties { IsPersistent = true });

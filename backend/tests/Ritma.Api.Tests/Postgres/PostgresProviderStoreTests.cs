@@ -157,6 +157,53 @@ public sealed class PostgresProviderStoreTests : IAsyncLifetime
         Assert.Equal(StoreConflict.ProviderSlug, ex.Conflict);
     }
 
+    [PostgresFact]
+    public async Task GoogleAccount_RoundTripsWithoutPassword()
+    {
+        var provider = NewProvider();
+        provider.PasswordHash = null;
+        provider.GoogleSubject = "g-1";
+        await _store.AddAsync(provider);
+
+        var found = await _store.FindByGoogleSubjectAsync("g-1");
+
+        Assert.Equal(provider.Id, found?.Id);
+        Assert.Null(found!.PasswordHash);
+        Assert.Equal("g-1", found.GoogleSubject);
+        Assert.Null(await _store.FindByGoogleSubjectAsync("G-1"));
+    }
+
+    [PostgresFact]
+    public async Task DuplicateGoogleSubject_ThrowsProviderGoogle_OnAddAndUpdate()
+    {
+        var first = NewProvider(email: "a@test.tr", slug: "a");
+        first.GoogleSubject = "g-1";
+        await _store.AddAsync(first);
+        var second = NewProvider(email: "b@test.tr", slug: "b");
+        second.GoogleSubject = "g-1";
+
+        var onAdd = await Assert.ThrowsAsync<StoreConflictException>(() => _store.AddAsync(second));
+        second.GoogleSubject = null;
+        await _store.AddAsync(second);
+        second.GoogleSubject = "g-1";
+        var onUpdate = await Assert.ThrowsAsync<StoreConflictException>(() => _store.UpdateAsync(second));
+
+        Assert.Equal(StoreConflict.ProviderGoogle, onAdd.Conflict);
+        Assert.Equal(StoreConflict.ProviderGoogle, onUpdate.Conflict);
+    }
+
+    [PostgresFact]
+    public async Task Update_WritesGoogleSubject()
+    {
+        var provider = NewProvider();
+        await _store.AddAsync(provider);
+
+        provider.GoogleSubject = "g-1";
+        await _store.UpdateAsync(provider);
+
+        Assert.Equal("g-1", (await _store.FindByIdAsync(provider.Id))!.GoogleSubject);
+    }
+
     private static void AssertSameHours(WorkingHours expected, WorkingHours actual)
     {
         foreach (var day in Enum.GetValues<DayOfWeek>())
