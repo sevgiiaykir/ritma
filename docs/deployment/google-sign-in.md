@@ -20,7 +20,7 @@ Bilgiler 2026-12-27'de Google belgelerinden kontrol edildi (kaynaklar en altta).
    **Authorized JavaScript origins** boş kalır.
 5. Oluşan **Client ID** ve **Client secret** değerlerini kopyala.
 
-Ritma yalnızca kimlik, e-posta ve ad ister (`openid email profile`). Google, yalnızca bu izinleri isteyen uygulamalarda test aşamasında da herkesin girebildiğini, test kullanıcısı listesinin gerekmediğini yazıyor. Ritma'da henüz denenmedi; giriş engellenirse **Audience** bölümünde kendi adresini test kullanıcısı olarak ekle.
+Ritma yalnızca kimlik, e-posta ve ad ister (`openid email profile`). Google, yalnızca bu izinleri isteyen uygulamalarda test aşamasında da herkesin girebildiğini, test kullanıcısı listesinin gerekmediğini yazıyor. Geliştirme ortamında bir Google hesabıyla denendi; listede olmayan ikinci bir hesapla henüz denenmedi. Giriş engellenirse **Audience** bölümünde kendi adresini test kullanıcısı olarak ekle.
 
 ## 2. Kendi bilgisayarında deneme
 
@@ -44,11 +44,20 @@ API ilk açılışta `004_google_sign_in` betiğini geliştirme veritabanına uy
 
 ## 3. Canlıya alma (ayrı adım)
 
-1. Google'daki aynı istemciye ikinci dönüş adresini ekle: canlı frontend adresi + `/app/google.html`. Adres, API'deki `Frontend__BaseUrl` ayarıyla aynı alan adını kullanmalıdır.
-2. Azure'da **API** uygulamasına (`ritma-api`) `Google__ClientId` ve `Google__ClientSecret` ayarlarını tırnaksız gir. Yalnızca biri girilirse API başlamaz.
-3. **Audience** bölümünde uygulamayı yayına al (**Publish app**). Google, marka doğrulaması yapılmadan uygulama adını ve logosunu izin ekranında göstermeyebilir.
+Merge yalnızca kodu yayınlar ve `004_google_sign_in` betiğini canlı veritabanına uygular. Buton, aşağıdaki ayarlar girilene kadar canlıda görünmez.
 
-Kod `main`'e girince `004_google_sign_in` betiği canlı veritabanına da uygulanır; ayarlar girilene kadar buton canlıda görünmez.
+1. Google'da **Clients** bölümündeki aynı istemciye ikinci dönüş adresini ekle: canlı frontend adresi + `/app/google.html`. `localhost` adresi de kalır. Adres, API'deki `Frontend__BaseUrl` ayarıyla aynı alan adını kullanmalıdır.
+2. Azure'da **API** uygulamasına (`ritma-api`, **Settings → Environment variables**) `Google__ClientId` ve `Google__ClientSecret` ayarlarını tırnaksız gir. İkisini de ekledikten sonra bir kez **Apply**'a bas; yalnızca biri girilirse API başlamaz.
+3. Canlı API adresi + `/api/auth/google` adresini aç: `{"enabled":true}` yazıyorsa ayarlar tamamdır. Sonra canlı giriş sayfasını **Ctrl+F5** ile yenileyip Google ile giriş yap.
+
+**"Publish app" şimdilik gerekmez.** Google'ın belgesine göre yalnızca kimlik, ad ve e-posta isteyen uygulamalara **Testing** durumunda da listede olmayan kişiler girebilir ve izinler 7 günde dolmaz.
+
+### Uygulama adını ve logosunu göstermek (ileride)
+
+Google, izin ekranında adı ve logoyu ancak marka doğrulamasından sonra gösterir. **Publish app**, önce **Branding** sayfasının tamamlanmasını ister. Gerekenler:
+
+- Tanıtım sayfası ve ondan bağlantı verilen, aynı alan adındaki bir gizlilik politikası sayfası (Ritma'da henüz yok).
+- Google Search Console'da sahipliği doğrulanmış bir alan adı. `azurewebsites.net` Azure'a ait olduğu için büyük olasılıkla ayrı bir alan adı gerekir; Google'ın belgesi bu durumu açıkça yazmıyor.
 
 ## Sorun çıkarsa
 
@@ -72,3 +81,5 @@ Kod `main`'e girince `004_google_sign_in` betiği canlı veritabanına da uygula
 - [OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
 - [Using OAuth 2.0 for Web Server Applications](https://developers.google.com/identity/protocols/oauth2/web-server)
 - [Manage App Audience](https://support.google.com/cloud/answer/15549945)
+- [Manage OAuth App Branding](https://support.google.com/cloud/answer/15549049)
+- [Verification requirements](https://support.google.com/cloud/answer/13464321)
