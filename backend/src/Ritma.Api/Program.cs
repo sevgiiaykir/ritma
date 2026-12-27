@@ -30,6 +30,16 @@ if (builder.Environment.IsDevelopment())
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(new FrontendLinks(BaseUrl.Read(builder.Configuration, "Frontend:BaseUrl")));
+// Google ile giriş isteğe bağlıdır: ayarlar yoksa kapalı kalır, yalnızca biri verilmişse uygulama başlamaz.
+var google = GoogleOptions.Read(builder.Configuration);
+if (google is not null)
+{
+    builder.Services.AddSingleton(google);
+    builder.Services.AddSingleton(_ => GoogleHttp.Create());
+    builder.Services.AddSingleton<GoogleClient>();
+    builder.Services.AddSingleton<GoogleCookies>();
+}
+
 if (builder.Configuration.GetConnectionString("Ritma") is { } connectionString && !string.IsNullOrWhiteSpace(connectionString))
 {
     builder.Services.AddRitmaPostgres(connectionString);
@@ -94,6 +104,7 @@ app.UseRateLimiter();
 
 var api = app.MapGroup("/api");
 api.MapAuth();
+api.MapGoogleAuth(enabled: google is not null);
 api.MapSettings();
 api.MapClients();
 api.MapAppointments();

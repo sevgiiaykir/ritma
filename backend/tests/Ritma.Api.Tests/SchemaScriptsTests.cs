@@ -59,4 +59,13 @@ public class SchemaScriptsTests
         Assert.Contains("EXCLUDE USING gist", sql);
         Assert.Contains("WHERE (status <> 'Cancelled')", sql);
     }
+
+    [Fact]
+    public void GoogleSignIn_ScriptKeepsPasswordAccounts()
+    {
+        var sql = SchemaScripts.Load().Single(s => s.Id == "004_google_sign_in").Sql;
+
+        Assert.Contains("ALTER COLUMN password_hash DROP NOT NULL", sql);
+        Assert.Contains("providers_google_subject_key", sql);
+    }
 }

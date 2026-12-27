@@ -6,7 +6,7 @@ public static class RateLimits
 {
     public const string Strict = "strict";
 
-    /// <summary>Kayıt, giriş ve linkten randevu alma: IP başına dakikada N istek (RateLimiting:PermitPerMinute).</summary>
+    /// <summary>Kayıt, giriş (Google adımları dahil) ve linkten randevu alma: IP başına dakikada N istek (RateLimiting:PermitPerMinute).</summary>
     public static IServiceCollection AddRitmaRateLimits(this IServiceCollection services, IConfiguration config)
     {
         var permits = config.GetValue("RateLimiting:PermitPerMinute", 10);

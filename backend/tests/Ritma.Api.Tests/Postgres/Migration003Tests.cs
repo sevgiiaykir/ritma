@@ -26,7 +26,8 @@ public sealed class Migration003Tests
 
         var applied = await SchemaMigrator.ApplyAsync(db, SchemaScripts.Load());
 
-        Assert.Equal(1, applied);
+        // 003 ve ondan sonra gelen 004 uygulanır.
+        Assert.Equal(2, applied);
         Assert.Equal(3L, await ScalarAsync(db, "SELECT count(*) FROM clients"));
         Assert.Equal(1L, await ScalarAsync(db, "SELECT count(*) FROM appointments"));
         Assert.Equal("Şule  Çelik|+905321234567|sule@test.tr|1990-05-01|Female|sule celik",

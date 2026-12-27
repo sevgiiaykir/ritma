@@ -134,4 +134,37 @@ public class InMemoryStoreTests
         using var acquired = await second.WaitAsync(TimeSpan.FromSeconds(2));
         (await other).Dispose();
     }
+
+    private static Provider NewProvider(string? googleSubject) => new()
+    {
+        Id = Guid.NewGuid(),
+        Email = $"{Guid.NewGuid():N}@test.tr",
+        GoogleSubject = googleSubject,
+    };
+
+    [Fact]
+    public async Task Provider_FindByGoogleSubject_ReturnsOnlyExactMatch()
+    {
+        var store = new InMemoryProviderStore();
+        var provider = NewProvider("g-1");
+        await store.AddAsync(provider);
+        await store.AddAsync(NewProvider(null));
+
+        Assert.Equal(provider.Id, (await store.FindByGoogleSubjectAsync("g-1"))?.Id);
+        Assert.Null(await store.FindByGoogleSubjectAsync("G-1"));
+        Assert.Null(await store.FindByGoogleSubjectAsync("g-2"));
+    }
+
+    [Fact]
+    public async Task Provider_DuplicateGoogleSubject_Throws()
+    {
+        var store = new InMemoryProviderStore();
+        await store.AddAsync(NewProvider(null));
+        await store.AddAsync(NewProvider(null));
+        await store.AddAsync(NewProvider("g-1"));
+
+        var ex = await Assert.ThrowsAsync<StoreConflictException>(() => store.AddAsync(NewProvider("g-1")));
+
+        Assert.Equal(StoreConflict.ProviderGoogle, ex.Conflict);
+    }
 }

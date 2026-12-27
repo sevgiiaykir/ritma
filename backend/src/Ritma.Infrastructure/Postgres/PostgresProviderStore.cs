@@ -11,12 +11,12 @@ namespace Ritma.Infrastructure.Postgres;
 public sealed class PostgresProviderStore(NpgsqlDataSource dataSource) : IProviderStore
 {
     private const string Columns =
-        "id, email, display_name, password_hash, slug, session_length_minutes, working_hours, created_at";
+        "id, email, display_name, password_hash, slug, session_length_minutes, working_hours, created_at, google_subject";
 
     public async Task AddAsync(Provider provider)
     {
         await using var command = dataSource.CreateCommand(
-            $"INSERT INTO providers ({Columns}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)");
+            $"INSERT INTO providers ({Columns}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)");
         AddParameters(command, provider);
         await PostgresErrors.ExecuteAsync(command);
     }
@@ -24,6 +24,8 @@ public sealed class PostgresProviderStore(NpgsqlDataSource dataSource) : IProvid
     public Task<Provider?> FindByIdAsync(Guid id) => FindOneAsync("id = $1", id);
 
     public Task<Provider?> FindByEmailAsync(string email) => FindOneAsync("lower(email) = lower($1)", email);
+
+    public Task<Provider?> FindByGoogleSubjectAsync(string subject) => FindOneAsync("google_subject = $1", subject);
 
     public Task<Provider?> FindBySlugAsync(string slug) => FindOneAsync("slug = $1", slug);
 
@@ -38,7 +40,7 @@ public sealed class PostgresProviderStore(NpgsqlDataSource dataSource) : IProvid
     {
         await using var command = dataSource.CreateCommand(
             "UPDATE providers SET email = $2, display_name = $3, password_hash = $4, slug = $5, " +
-            "session_length_minutes = $6, working_hours = $7, created_at = $8 WHERE id = $1");
+            "session_length_minutes = $6, working_hours = $7, created_at = $8, google_subject = $9 WHERE id = $1");
         AddParameters(command, provider);
         if (await PostgresErrors.ExecuteAsync(command) == 0)
         {
@@ -61,11 +63,12 @@ public sealed class PostgresProviderStore(NpgsqlDataSource dataSource) : IProvid
             Id = reader.GetGuid(0),
             Email = reader.GetString(1),
             DisplayName = reader.GetString(2),
-            PasswordHash = reader.GetString(3),
+            PasswordHash = reader.IsDBNull(3) ? null : reader.GetString(3),
             Slug = reader.GetString(4),
             SessionLengthMinutes = reader.GetInt32(5),
             WorkingHours = WorkingHoursJson.Read(reader.GetString(6)),
             CreatedAt = RitmaTime.ToLocal(reader.GetFieldValue<DateTimeOffset>(7)),
+            GoogleSubject = reader.IsDBNull(8) ? null : reader.GetString(8),
         };
     }
 
@@ -74,11 +77,12 @@ public sealed class PostgresProviderStore(NpgsqlDataSource dataSource) : IProvid
         command.Parameters.Add(new NpgsqlParameter { Value = provider.Id });
         command.Parameters.Add(new NpgsqlParameter { Value = provider.Email });
         command.Parameters.Add(new NpgsqlParameter { Value = provider.DisplayName });
-        command.Parameters.Add(new NpgsqlParameter { Value = provider.PasswordHash });
+        command.Parameters.Add(new NpgsqlParameter { Value = (object?)provider.PasswordHash ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
         command.Parameters.Add(new NpgsqlParameter { Value = provider.Slug });
         command.Parameters.Add(new NpgsqlParameter { Value = provider.SessionLengthMinutes });
         command.Parameters.Add(new NpgsqlParameter { Value = WorkingHoursJson.Write(provider.WorkingHours), NpgsqlDbType = NpgsqlDbType.Jsonb });
         command.Parameters.Add(new NpgsqlParameter { Value = provider.CreatedAt.ToUniversalTime() });
+        command.Parameters.Add(new NpgsqlParameter { Value = (object?)provider.GoogleSubject ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
     }
 
     /// <summary>Çalışma saatleri: gün adı → { "start": "HH:mm", "end": "HH:mm" } ya da null (kapalı).</summary>

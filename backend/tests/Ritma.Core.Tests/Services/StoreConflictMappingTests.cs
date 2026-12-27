@@ -55,6 +55,18 @@ public class StoreConflictMappingTests
     }
 
     [Fact]
+    public async Task GoogleSignIn_StoreReportsDuplicateGoogle_UsesExistingAccount()
+    {
+        var rival = new Provider { Id = Guid.NewGuid(), Email = "ayse@test.tr", Slug = "ayse", GoogleSubject = "g-1" };
+        _providers.FailNextAdd(StoreConflict.ProviderGoogle, inner => inner.AddAsync(rival));
+
+        var result = await ProviderService.SignInWithGoogleAsync(new GoogleIdentity("g-1", "ayse@test.tr", "Ayşe"));
+
+        Assert.True(result.IsSuccess, result.Error?.Title);
+        Assert.Equal(rival.Id, result.Value!.Provider.Id);
+    }
+
+    [Fact]
     public async Task CreateClient_StoreReportsSamePhoneAndName_ReturnsDuplicate()
     {
         var providerId = Guid.NewGuid();
@@ -198,6 +210,7 @@ public class StoreConflictMappingTests
         public Task AddAsync(Provider provider) => OnAddAsync(() => Inner.AddAsync(provider));
         public Task<Provider?> FindByIdAsync(Guid id) => Inner.FindByIdAsync(id);
         public Task<Provider?> FindByEmailAsync(string email) => Inner.FindByEmailAsync(email);
+        public Task<Provider?> FindByGoogleSubjectAsync(string subject) => Inner.FindByGoogleSubjectAsync(subject);
         public Task<Provider?> FindBySlugAsync(string slug) => Inner.FindBySlugAsync(slug);
         public Task<bool> SlugExistsAsync(string slug) => Inner.SlugExistsAsync(slug);
         public Task UpdateAsync(Provider provider) => OnUpdateAsync(() => Inner.UpdateAsync(provider));

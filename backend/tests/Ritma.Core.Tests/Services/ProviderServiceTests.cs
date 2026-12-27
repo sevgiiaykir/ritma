@@ -132,4 +132,17 @@ public class ProviderServiceTests : ServiceTestBase
 
         Assert.True(result.Error!.Fields!.ContainsKey("workingHours"));
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("parola123")]
+    public async Task Login_AccountWithoutPassword_IsUnauthorized(string password)
+    {
+        await Providers.AddAsync(new Provider { Id = Guid.NewGuid(), Email = "google@test.tr", PasswordHash = null, GoogleSubject = "g-1" });
+
+        var result = await ProviderService.LoginAsync("google@test.tr", password);
+
+        Assert.Equal(ErrorKind.Unauthorized, result.Error?.Kind);
+        Assert.Equal("E-posta veya parola hatalı.", result.Error?.Title);
+    }
 }

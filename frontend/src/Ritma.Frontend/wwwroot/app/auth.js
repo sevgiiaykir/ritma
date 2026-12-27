@@ -1,10 +1,13 @@
 // Giriş ve kayıt sayfaları. Başarılı olunca panele (/app/) geçer.
 import { apiGet, apiPost, ApiError } from "/shared/api.js";
 import { showFieldErrors } from "/shared/dom.js";
+import { initGoogleButton } from "./google-button.js";
 
 const form = document.getElementById("auth-form");
 const message = document.getElementById("form-message");
 const mode = form.dataset.mode;
+
+initGoogleButton(document.getElementById("google-sign-in"));
 
 // Zaten oturum açıksa doğrudan panele geç.
 apiGet("/api/auth/me", { redirectOn401: false })

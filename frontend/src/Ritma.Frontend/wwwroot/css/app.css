@@ -26,6 +26,42 @@
   color: var(--muted);
 }
 
+.auth__intro {
+  margin: 0 0 1.5rem;
+  color: var(--muted);
+}
+
+.auth__intro strong {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.auth__google {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.auth__google[hidden] {
+  display: none;
+}
+
+.auth__divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.auth__divider::before,
+.auth__divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+
 /* Üst çubuk ve sekmeler */
 
 .topbar {

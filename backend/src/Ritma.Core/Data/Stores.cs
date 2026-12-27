@@ -9,6 +9,10 @@ public interface IProviderStore
     Task AddAsync(Provider provider);
     Task<Provider?> FindByIdAsync(Guid id);
     Task<Provider?> FindByEmailAsync(string email);
+
+    /// <summary>Google kullanıcı numarasıyla (sub) birebir eşleşen hesap.</summary>
+    Task<Provider?> FindByGoogleSubjectAsync(string subject);
+
     Task<Provider?> FindBySlugAsync(string slug);
     Task<bool> SlugExistsAsync(string slug);
     Task UpdateAsync(Provider provider);

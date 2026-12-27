@@ -18,6 +18,9 @@ public class PageTests : IClassFixture<FrontendFactory>
     [InlineData("/app/", "data-page=\"panel\"")]
     [InlineData("/app/login.html", "/app/auth.js")]
     [InlineData("/app/register.html", "/app/auth.js")]
+    [InlineData("/app/login.html", "id=\"google-sign-in\"")]
+    [InlineData("/app/register.html", "id=\"google-sign-in\"")]
+    [InlineData("/app/google.html", "data-page=\"google\"")]
     [InlineData("/r/ayse-yilmaz", "data-page=\"booking\"")]
     [InlineData("/r/iptal/abc_123-X", "data-page=\"cancel\"")]
     public async Task Page_IsServed(string path, string marker)
