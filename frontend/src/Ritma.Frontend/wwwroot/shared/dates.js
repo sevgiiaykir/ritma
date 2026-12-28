@@ -54,6 +54,18 @@ export function startOfWeek(dateIso) {
   return addDays(dateIso, -weekdayIndex(dateIso));
 }
 
+/** İstanbul gününe göre o haftanın Pazartesi–Pazar aralığı. */
+export function weekRangeOf(dateIso) {
+  const from = startOfWeek(dateIso);
+  return { from, to: addDays(from, 6) };
+}
+
+/** Randevuları başlangıç tarih ve saatine göre yeni dizide sıralar (varsayılan: yeniden eskiye). */
+export function sortAppointmentsByStart(appointments, direction = "desc") {
+  const factor = direction === "asc" ? 1 : -1;
+  return [...appointments].sort((a, b) => (Date.parse(a.start) - Date.parse(b.start)) * factor);
+}
+
 /** Ayın takvim ızgarası: Pazartesi başlangıçlı 6 hafta × 7 gün = 42 tarih. */
 export function monthGrid(year, month) {
   const first = `${year}-${pad(month)}-01`;

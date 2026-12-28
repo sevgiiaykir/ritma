@@ -4,7 +4,7 @@ import { h, clear, fill } from "/shared/dom.js";
 import { loadSession, session } from "./session.js";
 
 const TABS = [
-  { id: "today", label: "Bugün" },
+  { id: "today", label: "Randevular" },
   { id: "clients", label: "Müşteriler" },
   { id: "calendar", label: "Takvim" },
   { id: "settings", label: "Ayarlar" },

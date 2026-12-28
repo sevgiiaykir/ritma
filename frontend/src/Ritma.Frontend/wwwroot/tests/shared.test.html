@@ -93,6 +93,23 @@
       eq(format.genderLabel(null), "—");
     });
 
+    test("weekRangeOf Pazartesi–Pazar aralığını döndürür", () => {
+      eq(dates.weekRangeOf("2026-12-28"), { from: "2026-12-28", to: "2027-01-03" });
+      eq(dates.weekRangeOf("2026-12-03"), { from: "2026-11-30", to: "2026-12-06" });
+      eq(dates.weekRangeOf("2026-12-06"), { from: "2026-11-30", to: "2026-12-06" });
+    });
+
+    test("sortAppointmentsByStart yeniden eskiye ve eskiden yeniye sıralar, diziyi değiştirmez", () => {
+      const items = [
+        { id: "mid", start: "2026-12-28T10:00:00+03:00" },
+        { id: "new", start: "2026-12-29T06:00:00Z" }, // İstanbul 09:00
+        { id: "old", start: "2026-12-27T15:00:00+03:00" },
+      ];
+      eq(dates.sortAppointmentsByStart(items).map((x) => x.id), ["new", "mid", "old"]);
+      eq(dates.sortAppointmentsByStart(items, "asc").map((x) => x.id), ["old", "mid", "new"]);
+      eq(items.map((x) => x.id), ["mid", "new", "old"]);
+    });
+
     let passed = 0;
     for (const { name, fn } of tests) {
       const li = document.createElement("li");
