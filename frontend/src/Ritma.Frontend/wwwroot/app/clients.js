@@ -127,7 +127,7 @@ async function showDetail(id) {
   const now = new Date();
   const rows = appointments.map((a) => ({ ...a, clientId: client.id, clientName: client.fullName }));
   const upcoming = rows.filter((a) => new Date(a.start) >= now);
-  const past = rows.filter((a) => new Date(a.start) < now).reverse();
+  const past = rows.filter((a) => new Date(a.start) < now);
   const refresh = () => showDetail(id);
   const withDate = (a) => formatShortDay(isoDateOf(a.start));
 

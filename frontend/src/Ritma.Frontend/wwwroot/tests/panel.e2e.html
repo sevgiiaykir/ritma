@@ -53,6 +53,20 @@
     };
     const pad = (n) => String(n).padStart(2, "0");
     const istanbulToday = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+    const istanbulWeekRange = (dateIso = istanbulToday()) => {
+      const [y, m, d] = dateIso.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      const offset = (dt.getUTCDay() + 6) % 7;
+      const from = new Date(dt.getTime() - offset * 86400e3);
+      const to = new Date(from.getTime() + 6 * 86400e3);
+      return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) };
+    };
+    const isSortedDesc = (els) => {
+      const times = els.map((el) => Date.parse(el.dataset.start));
+      if (times.some((t) => Number.isNaN(t))) return false;
+      for (let i = 1; i < times.length; i++) if (times[i] > times[i - 1]) return false;
+      return true;
+    };
     const uniquePhone = () => "0532" + String(Math.floor(Math.random() * 1e7)).padStart(7, "0");
     const uniqueName = (prefix) => `${prefix} ${Math.random().toString(36).slice(2, 7)}`;
 
@@ -126,12 +140,32 @@
       return dlg;
     }
 
-    test("today", "demo girişi ve Bugün listesinde en az 3 randevu", async () => {
+    test("today", "demo girişi ve Randevular sekmesinde bu haftanın randevuları yeniden eskiye sıralı", async () => {
       const r = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "demo@ritma.local", password: "demo1234" }) });
       assert(r.ok, "giriş başarısız: " + r.status);
       await openPanel("#today");
-      await waitFor(() => $$(".agenda__item").length >= 3, "en az 3 randevu");
+      const items = await waitFor(() => {
+        const list = $$(".agenda__item");
+        return list.length >= 3 ? list : null;
+      }, "en az 3 randevu");
       assert($("#provider-name").textContent === "Demo Danışman", "sağlayıcı adı görünmüyor");
+      assert($("#tab-today").textContent.trim() === "Randevular", "ilk sekme adı Randevular değil");
+      assert($(".panel__title").textContent.trim() === "Randevular", "sayfa başlığı Randevular değil");
+
+      const today = istanbulToday();
+      const week = istanbulWeekRange(today);
+      assert(items.every((el) => el.dataset.date >= week.from && el.dataset.date <= week.to), "bu hafta dışında randevu var");
+      assert(isSortedDesc(items), "randevular yeniden eskiye sıralı değil");
+
+      const todayActive = items.filter((el) => el.dataset.date === today && !el.classList.contains("agenda__item--Cancelled"));
+      assert(todayActive.length >= 3, "bugünün aktif randevuları yok");
+      for (const el of todayActive) {
+        assert(el.classList.contains("agenda__item--today"), "bugünkü randevu vurgulanmamış");
+        assert(el.querySelector(".agenda__today")?.textContent.trim() === "Bugün", "Bugün etiketi yok");
+      }
+      for (const el of items.filter((el) => el.dataset.date < today && !el.classList.contains("agenda__item--Cancelled"))) {
+        assert(el.classList.contains("agenda__item--past"), "eski randevu soluk değil");
+      }
     });
 
     let created;
@@ -162,7 +196,9 @@
       click(row);
       const detail = await waitFor(() => $("dialog[open]"), "ayrıntı kutusu");
       click([...detail.querySelectorAll("button")].find((b) => b.textContent === "İptal et"));
-      await waitFor(() => $$(".agenda__item--Cancelled").some((b) => b.textContent.includes(created)), "iptal edilen satır");
+      const cancelled = await waitFor(() => $$(".agenda__item--Cancelled").find((b) => b.textContent.includes(created)), "iptal edilen satır");
+      assert(!cancelled.classList.contains("agenda__item--today"), "iptal edilen bugünkü randevu vurgulanmamalı");
+      assert(!cancelled.querySelector(".agenda__today"), "iptal edilen bugünkü randevuda Bugün etiketi olmamalı");
       const again = uniqueName("Yeniden");
       await addAppointmentWithNewClient(again, slot.start, slot.end);
       await waitFor(() => $$(".agenda__name").some((n) => n.textContent === again), "aynı saate yeni randevu");
@@ -231,14 +267,39 @@
       assert(!$("dialog"), "iletişim kutusu kapanmalı");
     });
 
-    test("clients", "müşteri ayrıntısı randevuları gösterir ve bilgiler kaydedilir", async () => {
-      await waitFor(() => $$(".client-detail .agenda__item").length >= 1, "müşterinin randevuları");
+    test("clients", "müşteri ayrıntısı randevuları gösterir, sıralar ve bilgiler kaydedilir", async () => {
+      const items = await waitFor(() => {
+        const list = $$(".client-detail .agenda__item");
+        return list.length >= 1 ? list : null;
+      }, "müşterinin randevuları");
+      const today = istanbulToday();
+      const todayRows = items.filter((el) => el.dataset.date === today && !el.classList.contains("agenda__item--Cancelled"));
+      for (const el of todayRows) {
+        assert(el.classList.contains("agenda__item--today"), "müşteri ayrıntısında bugünkü randevu vurgulanmamış");
+        assert(el.querySelector(".agenda__today")?.textContent.trim() === "Bugün", "müşteri ayrıntısında Bugün etiketi yok");
+      }
+      for (const sec of $$(".client-detail__section .agenda")) {
+        assert(isSortedDesc([...sec.querySelectorAll(".agenda__item")]), "müşteri randevuları yeniden eskiye sıralı değil");
+      }
       const name = $("#edit-fullName");
       type(name, "Şule Çelik");
       click(byText(".client-detail button", "Bilgileri kaydet"));
       await waitFor(() => $$("[role=status]").some((s) => s.textContent === "Bilgiler kaydedildi."), "kaydedildi mesajı");
       click($(".client-detail .agenda__item"));
       await waitFor(() => $("dialog[open] .detail-list"), "randevu ayrıntısı açılır");
+    });
+
+    test("clients", "geçmiş randevu soluk görünür, Düzenle ve İptal et gizlenir, Gelmedi kalır", async () => {
+      await openPanel("#clients");
+      await waitFor(() => $$(".client-list__item").length >= 8, "müşteri listesi");
+      click($$(".client-list__item").find((b) => b.querySelector(".client-list__name")?.textContent === "Ayşe Demir"));
+      const pastRow = await waitFor(() => $(".client-detail .agenda__item--past"), "geçmiş randevu satırı");
+      click(pastRow);
+      const dlg = await waitFor(() => $("dialog[open] .detail-list")?.closest("dialog"), "geçmiş randevu ayrıntısı");
+      const labels = [...dlg.querySelectorAll("button")].map((b) => b.textContent.trim());
+      assert(!labels.includes("Düzenle"), "geçmiş randevuda Düzenle butonu olmamalı");
+      assert(!labels.includes("İptal et"), "geçmiş randevuda İptal et butonu olmamalı");
+      assert(labels.includes("Gelmedi") || labels.includes("Geldi"), "geçmiş randevuda Geldi/Gelmedi butonu kalmalı");
     });
 
     test("clients", "sayfa yatay taşmaz", async () => {

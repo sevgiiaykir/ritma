@@ -59,7 +59,7 @@ export function openAppointmentDetail(appointment, { onChange } = {}) {
         actions.append(h("button", { class: "button button--ghost button--small", type: "button", onclick: () => setStatus("NoShow") }, "Gelmedi"));
       }
     }
-    if (a.status === "Scheduled") {
+    if (!isPast && a.status === "Scheduled") {
       actions.append(
         h("button", {
           class: "button button--ghost button--small",
