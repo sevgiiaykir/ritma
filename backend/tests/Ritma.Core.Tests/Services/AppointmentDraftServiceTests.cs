@@ -21,9 +21,9 @@ public class AppointmentDraftServiceTests : ServiceTestBase
         string? name = "Ayşe", string? date = "2026-12-02", string? start = "15:00", string? end = null) =>
         new(true, name, date, start, end);
 
-    private async Task<AppointmentDraft> BuildAsync(Guid providerId, ParsedAppointment parsed)
+    private async Task<AppointmentDraft> BuildAsync(Guid providerId, ParsedAppointment parsed, string text = "bugün")
     {
-        var draft = await Drafts.BuildAsync(providerId, parsed);
+        var draft = await Drafts.BuildAsync(providerId, text, parsed);
         Assert.NotNull(draft);
         return draft;
     }
@@ -61,6 +61,45 @@ public class AppointmentDraftServiceTests : ServiceTestBase
 
         Assert.Equal(TimeOnly.ParseExact(expected, "HH:mm"), draft.End);
         Assert.Equal(warns ? [CheckEnd] : [], draft.Warnings);
+    }
+
+    // Saat 1 Aralık 2026 Salı.
+    [Theory]
+    [InlineData("bugün 15.00'te Ayşe", true)]
+    [InlineData("BUGÜN 3'te Ayşe", true)]
+    [InlineData("bugun ayse 15:00", true)]
+    [InlineData("bu akşam 8'de Ayşe", true)]
+    [InlineData("salı günü Ayşe 15.00", true)]
+    [InlineData("Ayşe'yi salıya al 15.00", true)]
+    [InlineData("1 Aralık 15.00 Ayşe", true)]
+    [InlineData("Ayşe 01.12.2026 15.00", true)]
+    [InlineData("Ayşe 1/12 saat 15.00", true)]
+    [InlineData("saat dörtte Ayşe gelecek", false)]
+    [InlineData("Ayşe 15.00", false)]
+    [InlineData("Salih 15.00", false)]
+    [InlineData("Burak 15.00", false)]
+    public async Task Build_Today_NeedsToBeWritten(string text, bool written)
+    {
+        var provider = await RegisterAsync();
+        await AddClientAsync(provider.Id, "Ayşe Yılmaz");
+
+        var draft = await BuildAsync(provider.Id, Parsed(date: "2026-12-01"), text);
+
+        Assert.Equal(written ? new DateOnly(2026, 12, 1) : null, draft.Date);
+        Assert.Equal(written ? [] : [ChooseDate], draft.Warnings);
+        Assert.Equal(new TimeOnly(15, 0), draft.Start);
+    }
+
+    [Fact]
+    public async Task Build_OtherDay_IsKeptWithoutTodayWords()
+    {
+        var provider = await RegisterAsync();
+        await AddClientAsync(provider.Id, "Ayşe Yılmaz");
+
+        var draft = await BuildAsync(provider.Id, Parsed(), "Ayşe'yi yarın 15.00'e al");
+
+        Assert.Equal(new DateOnly(2026, 12, 2), draft.Date);
+        Assert.Empty(draft.Warnings);
     }
 
     [Fact]
@@ -296,9 +335,9 @@ public class AppointmentDraftServiceTests : ServiceTestBase
     {
         var provider = await RegisterAsync();
 
-        Assert.Null(await Drafts.BuildAsync(provider.Id, Parsed() with { IsAppointment = false }));
-        Assert.Null(await Drafts.BuildAsync(provider.Id, new ParsedAppointment(true, null, null, null, null)));
-        Assert.Null(await Drafts.BuildAsync(provider.Id, new ParsedAppointment(true, " ’ ", "", " ", "")));
+        Assert.Null(await Drafts.BuildAsync(provider.Id, "bugün", Parsed() with { IsAppointment = false }));
+        Assert.Null(await Drafts.BuildAsync(provider.Id, "bugün", new ParsedAppointment(true, null, null, null, null)));
+        Assert.Null(await Drafts.BuildAsync(provider.Id, "bugün", new ParsedAppointment(true, " ’ ", "", " ", "")));
     }
 
     [Fact]
@@ -330,7 +369,7 @@ public class AppointmentDraftServiceTests : ServiceTestBase
         var spy = new SearchSpy(Clients);
 
         var draft = await new AppointmentDraftService(Providers, spy, Appointments, Clock)
-            .BuildAsync(provider.Id, Parsed(name: name));
+            .BuildAsync(provider.Id, "bugün", Parsed(name: name));
 
         Assert.Equal(cleaned, draft?.ClientName);
         Assert.DoesNotContain(Assert.Single(spy.Queries), char.IsControl);

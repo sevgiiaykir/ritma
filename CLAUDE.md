@@ -147,6 +147,8 @@ Yukarıdan aşağıya: **Hero** (`.hero`; `.hero__actions` içinde `/app/registe
   - `POST /api/appointments/draft` yalnızca taslak döner, kayıt yapmaz; kayıt `POST /api/appointments` ile ve kullanıcının onayıyla olur.
   - Gemini'ye yalnızca cümle, bugünün tarihi ve 14 günlük gün listesi gider; müşteri listesi, telefon, e-posta ve takvim gitmez. Gövdede `"store": false` zorunludur (varsayılan, Google'da saklamaktır). Eşleştirme ve çakışma kontrolü Ritma'dadır. Yalnızca tam kelime eşleşen tek müşteri seçili gelir (`clientIsExact`); benzer adlar listelenir, seçimi danışman yapar.
   - Ücretsiz katmanda yazılanlar Google ürünlerini geliştirmekte kullanılabilir: denemelerde uydurma isim kullanılır, izin listesi gerçek danışmanlara açılmaz.
+  - Model gün yazılmamış cümlede bugünü varsayabiliyor; `AppointmentDraftService` bugünü yalnızca cümlede bugünü anlatan bir söz varsa kabul eder, yoksa tarihi boş bırakır.
+  - Yalnızca Google'ın geçici sunucu hataları (5xx) yeniden denenir: en fazla iki kez, toplam 15 saniye. 429 ve diğer hatalar tekrarlanmaz.
   - İzin listesinde olmayan hesap 404 alır, `GET /api/auth/me` ona `textAppointments: false` döner. Danışman başına günde 50 istek sınırı vardır (bellekte).
   - Gemini'nin yanıtı güvenilmeyen veridir. `Ritma.Assistant` loguna yalnızca sabit neden, HTTP durum kodu ve hata türünün adı yazılır; cümle, yanıt, ad ve anahtar yazılmaz.
 - **Güvenlik başlıkları:** frontend bütün yanıtlara (proxy yanıtları dahil) `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN` (tarayıcı testleri aynı adresten iframe kullanır, `DENY` yapılmaz) ve `Referrer-Policy: same-origin` ekler; Production'da HSTS da eklenir (`Security/SecurityHeaders.cs`).

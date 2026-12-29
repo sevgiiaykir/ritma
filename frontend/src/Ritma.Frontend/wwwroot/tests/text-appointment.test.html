@@ -128,6 +128,21 @@
       eq([b.alert(), b.forms.length], ["", 1]);
     });
 
+    test("beklerken 'Hazırlanıyor…' yazar; başarıda da hatada da silinir", async () => {
+      for (const finish of ["resolve", "reject"]) {
+        const wait = deferred();
+        const b = box(() => wait.promise);
+        const status = () => b.el.querySelector("[role=status]").textContent;
+        eq(status(), "");
+        b.input.value = SENTENCE;
+        b.button.click();
+        eq(status(), "Hazırlanıyor…");
+        wait[finish](finish === "resolve" ? response() : new ApiError(503, null));
+        await settle();
+        eq(status(), "");
+      }
+    });
+
     test("400'de alanın kendi hata mesajı gösterilir", async () => {
       const b = box(async () => { throw new ApiError(400, { title: "Lütfen formdaki hataları düzeltin.", errors: { text: "Randevuyu yazın." } }); });
       b.input.value = SENTENCE;

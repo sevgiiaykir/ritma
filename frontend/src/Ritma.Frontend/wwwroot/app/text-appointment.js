@@ -6,6 +6,7 @@ import { errorBox, openAppointmentForm, showError } from "./appointment-dialog.j
 export function textAppointmentBox({ onSaved, post = apiPost, openForm = openAppointmentForm }) {
   let pending = false;
   const message = errorBox();
+  const status = h("p", { class: "text-appointment__note", role: "status" });
   const text = h("input", {
     class: "field__input",
     id: "text-appointment",
@@ -32,6 +33,7 @@ export function textAppointmentBox({ onSaved, post = apiPost, openForm = openApp
 
       pending = true;
       message.textContent = "";
+      status.textContent = "Hazırlanıyor…";
       const hadFocus = document.activeElement === submit;
       submit.disabled = true;
       let draft = null;
@@ -43,6 +45,7 @@ export function textAppointmentBox({ onSaved, post = apiPost, openForm = openApp
       } finally {
         pending = false;
         submit.disabled = false;
+        status.textContent = "";
       }
 
       // Beklerken sekme değiştiyse ya da başka bir kutu açıldıysa kullanıcının önüne form çıkarılmaz.
@@ -55,6 +58,7 @@ export function textAppointmentBox({ onSaved, post = apiPost, openForm = openApp
     h("label", { class: "field__label", for: text.id }, "Yazarak randevu ekle"),
     h("div", { class: "text-appointment__row" }, text, submit),
     h("p", { class: "text-appointment__note", id: "text-appointment-note" }, "Deneme özelliği: gerçek danışan bilgisi yazmayın."),
+    status,
     message,
   );
   return root;

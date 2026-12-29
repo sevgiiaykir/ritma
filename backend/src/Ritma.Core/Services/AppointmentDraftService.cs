@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Ritma.Core.Data;
 using Ritma.Core.Model;
 using Ritma.Core.Text;
@@ -35,8 +36,15 @@ public sealed class AppointmentDraftService(
 {
     private const int LastEndMinute = (23 * 60) + 55;
 
+    // TextFolding.Fold ile sadeleştirilmiş adlar; günler DayOfWeek sırasıyla.
+    private static readonly string[] FoldedDayNames =
+        ["pazar", "pazartesi", "sali", "carsamba", "persembe", "cuma", "cumartesi"];
+
+    private static readonly string[] FoldedMonthNames =
+        ["ocak", "subat", "mart", "nisan", "mayis", "haziran", "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik"];
+
     /// <summary>Cümleden randevu çıkmadıysa null döner.</summary>
-    public async Task<AppointmentDraft?> BuildAsync(Guid providerId, ParsedAppointment parsed)
+    public async Task<AppointmentDraft?> BuildAsync(Guid providerId, string text, ParsedAppointment parsed)
     {
         var name = CleanName(parsed.ClientName);
         if (!parsed.IsAppointment
@@ -69,6 +77,12 @@ public sealed class AppointmentDraftService(
         }
 
         var date = ParseDate(parsed.Date);
+        // Model, gün yazılmamış cümlede bugünü varsayabiliyor; uyarısız yanlış güne kayıt açılmasın.
+        if (date is { } today && today == RitmaTime.Today(clock) && !MentionsToday(text, today))
+        {
+            date = null;
+        }
+
         if (date is null)
         {
             warnings.Add("Tarihi seçin.");
@@ -154,6 +168,21 @@ public sealed class AppointmentDraftService(
         return exact.Count > 0
             ? (exact, true)
             : (Matching((part, word) => part.StartsWith(word, StringComparison.Ordinal)), false);
+    }
+
+    /// <summary>
+    /// Cümlede bugünü anlatan bir söz var mı: "bugün", "bu akşam", bugünün gün ya da ay adı, "29.12" gibi bir tarih.
+    /// Tanınmayan bir söz yalnızca "Tarihi seçin." uyarısına yol açar.
+    /// </summary>
+    private static bool MentionsToday(string text, DateOnly today)
+    {
+        var day = FoldedDayNames[(int)today.DayOfWeek];
+        var month = FoldedMonthNames[today.Month - 1];
+        // Gün adından sonra yalnızca ek gelebilir: "salıya" evet, "Salih" hayır.
+        return Regex.IsMatch(
+            TextFolding.Fold(text),
+            $@"bugun|\bbu\b|\b{day}(y?[aei]|s[ia]|n[ia]n)?\b|\b{month}|\b0?{today.Day}[./-]0?{today.Month}\b",
+            RegexOptions.CultureInvariant);
     }
 
     /// <summary>Uçtaki iki tarih, saat dilimi ve gün hesabında taştığı için geçersiz sayılır.</summary>

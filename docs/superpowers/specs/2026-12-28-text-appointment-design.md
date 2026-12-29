@@ -99,11 +99,11 @@ Hiçbir durumda normal randevu ekleme etkilenmez.
 | Durum | Kullanıcıya mesaj |
 |---|---|
 | Google sınırı doldu (429) | "Yazarak ekleme şu an dolu. Randevuyu formdan ekleyebilirsiniz." |
-| 10 saniyede yanıt yok ya da Google'a ulaşılamıyor | "Şu an hazırlanamadı. Randevuyu formdan ekleyebilirsiniz." |
+| Yeniden denemelere rağmen geçici sunucu hatası, 10 saniyede yanıt yok ya da Google'a ulaşılamıyor | "Şu an hazırlanamadı. Randevuyu formdan ekleyebilirsiniz." |
 | Anahtar geçersiz | Aynı mesaj; nedeni loga yazılır |
 | Yanıt şemaya uymuyor | "Bundan bir randevu çıkaramadım…" |
 
-İstek kendiliğinden tekrarlanmaz.
+Google'ın geçici sunucu hataları (5xx) 1 ve 2 saniye beklenerek en fazla iki kez yeniden denenir; toplam süre 15 saniyeyi geçmez ve danışmanın günlük hakkından bir kez düşer. Diğer hatalar (429 dahil) tekrarlanmaz. Bu kural 2026-12-29'daki gerçek denemede 44 istekten 3'ü 503 alınca eklendi; önceden hiç tekrar yoktu.
 
 ## Bittiğinin ölçütü
 

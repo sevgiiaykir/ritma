@@ -75,7 +75,7 @@ public class GeminiFactory : RitmaFactory
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<GeminiHttp>();
-            services.AddSingleton(GeminiHttp.Create(Gemini));
+            services.AddSingleton(GeminiHttp.Create(Gemini) with { RetryDelay = TimeSpan.Zero });
         });
     }
 }

@@ -60,7 +60,7 @@ public static class AppointmentDraftEndpoints
             return outcome switch
             {
                 { Status: ParseStatus.Ok, Value: { } parsed } =>
-                    await drafts.BuildAsync(providerId, parsed) is { } draft ? Results.Ok(ToDto(draft)) : Unreadable(),
+                    await drafts.BuildAsync(providerId, text, parsed) is { } draft ? Results.Ok(ToDto(draft)) : Unreadable(),
                 { Status: ParseStatus.Busy } => Problems.Create(
                     StatusCodes.Status429TooManyRequests, "Yazarak ekleme şu an dolu. Randevuyu formdan ekleyebilirsiniz."),
                 { Status: ParseStatus.Unavailable } => Problems.Create(
