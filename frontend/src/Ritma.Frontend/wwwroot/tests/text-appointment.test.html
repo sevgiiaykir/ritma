@@ -287,6 +287,17 @@
       eq([f.selected(), focusOnChange(f)], ["Ayşe Yılmaz · 0532 100 00 01", true]);
     });
 
+    test("yeni müşteri formunda aranan ad hazır gelir, telefon ve boş arama ad sayılmaz", async () => {
+      const f = await form({ draft: draftOf({ clientName: "Rabia Deneme", clients: [], clientIsExact: false }) });
+      const openNew = async () => { button(f, "+ Yeni müşteri").click(); await settle(5); return f.q("#nc-fullName").value; };
+      eq([await openNew(), document.activeElement.id], ["Rabia Deneme", "nc-fullName"]);
+      for (const [query, name] of [["  Zeynep ", "Zeynep"], ["0532 100", ""], ["", ""]]) {
+        button(f, "Vazgeç").click();
+        f.search().value = query;
+        eq(await openNew(), name);
+      }
+    });
+
     test("yeni müşteri kaydedilince odak Değiştir butonuna gider", async () => {
       const f = await form({});
       button(f, "+ Yeni müşteri").click();
