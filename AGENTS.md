@@ -35,6 +35,8 @@ Bir görevde ilgili konuya girmeden önce mutlaka `read_file` ile `CLAUDE.md` i�
 - **Dosya / klasör / kod adları:** İngilizce olur; Türkçe dosya adı kullanılmaz (`CLAUDE.md` ile aynı).
 - **Kabuk farkı (Windows):** `CLAUDE.md`'deki bazı komut örnekleri Git Bash içindir (`&&`, `grep`, `VAR=x komut`, `cygpath`). Antigravity'de `run_command` **Windows PowerShell 5.1** çalıştırır; komutları PowerShell karşılıklarıyla uyarla (`;`, `Select-String`, `$env:VAR='x'`, vb.).
 - **Kanca ve izin dosyaları:** `CLAUDE.md`'de geçen `.claude/settings.json` ve `.claude/hooks/block-env-read.sh` Claude Code içindir. Antigravity tarafındaki karşılıkları `.agents/hooks.json` ve `.agents/hooks/block-env-read.ps1` dosyalarıdır; `.claude/` dosyalarına dokunma.
-- **Git onay kuralı:** `CLAUDE.md`'deki Git kuralları Antigravity için de aynen geçerlidir — kullanıcı her işlem için ayrı onay vermeden commit, push, merge yapılmaz ve PR açılmaz. Commit mesajları sade Türkçe olur (`feat:`/`fix:` ön eki kullanılmaz).
+- **Git onay kuralı:** `CLAUDE.md`'deki Git kuralları Antigravity için de aynen geçerlidir — kullanıcı her işlem için ayrı onay vermeden commit, push, merge yapılmaz ve PR açılmaz. Commit mesajları Türkçe olur (`feat:`/`fix:` gibi ön ekler kullanılabilir).
+- **Commit katkıcı satırı (`Co-Authored-By`):** Bundan sonraki her Antigravity commit mesajının en sonuna boş bir satırdan sonra şu satır eklenir:
+  `Co-Authored-By: Antigravity <noreply@google.com>`
 - **Demo sıfırlama ve test veritabanı:** `--reset-demo-data` / `--Demo:ResetData=true` bayrakları yalnızca kullanıcının o seferlik açık onayıyla kullanılır. `public.ritma_test_database_marker` tablosu oluşturulmaz/silinmez.
 - **Kural çelişkisi:** `AGENTS.md` ile `CLAUDE.md` arasında bir çelişki olursa daha kısıtlayıcı güvenlik kuralı geçerlidir; diğer konularda `CLAUDE.md` esas alınır.
