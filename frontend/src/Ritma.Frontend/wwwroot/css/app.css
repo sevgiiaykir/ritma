@@ -139,6 +139,32 @@
   text-align: center;
 }
 
+/* Yazarak randevu (Randevular) */
+
+.text-appointment {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 1.5rem;
+}
+
+.text-appointment__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.text-appointment__row .field__input {
+  flex: 1 1 14rem;
+  width: auto;
+  min-width: 0;
+}
+
+.text-appointment__note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 /* Randevu listesi (Randevular, müşteri ayrıntısı) */
 
 .agenda {
@@ -242,6 +268,23 @@
 
 .detail-list dd {
   margin: 0;
+}
+
+.draft {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.draft__text {
+  margin: 0;
+}
+
+.draft__warnings {
+  display: grid;
+  gap: 0.35rem;
+  list-style: none;
 }
 
 .client-picker__results {

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Ritma.Api.Assistant;
 using Ritma.Api.Auth;
 using Ritma.Api.Http;
 using Ritma.Core.Model;
@@ -50,7 +51,15 @@ public static class AuthEndpoints
         auth.MapGet("/me", async (HttpContext http, ProviderService service) =>
         {
             var result = await service.GetAsync(CurrentProvider.Id(http.User));
-            return result.IsSuccess ? Results.Ok(Profile(result.Value!)) : Results.Unauthorized();
+            if (!result.IsSuccess)
+            {
+                return Results.Unauthorized();
+            }
+
+            var p = result.Value!;
+            // Özellik kapalıyken GeminiOptions kayıtlı değildir; bu yüzden parametre olarak istenmez.
+            var textAppointments = http.RequestServices.GetService<GeminiOptions>()?.Allows(p.Email) ?? false;
+            return Results.Ok(new { id = p.Id, email = p.Email, displayName = p.DisplayName, slug = p.Slug, textAppointments });
         }).RequireAuthorization();
 
         return api;
