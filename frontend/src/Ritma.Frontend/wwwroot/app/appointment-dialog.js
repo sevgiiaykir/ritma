@@ -176,15 +176,20 @@ function clientPicker(initial, suggestion = null) {
       h("label", { class: "field__label", for: search.id }, "Müşteri ara"),
       search,
       results,
-      h("button", { class: "button button--ghost button--small", type: "button", onclick: () => { clear(root); root.append(newClientForm()); } }, "+ Yeni müşteri"),
+      h("button", { class: "button button--ghost button--small", type: "button", onclick: () => {
+        const name = search.value.trim();
+        clear(root);
+        // Rakam varsa telefon aranmıştır, ad sayılmaz.
+        root.append(newClientForm(/\d/.test(name) ? "" : name));
+      } }, "+ Yeni müşteri"),
     );
   };
 
-  const newClientForm = () => {
+  const newClientForm = (fullName) => {
     const message = errorBox();
     const sub = h("div", { class: "subform", role: "group", "aria-labelledby": "new-client-title" },
       h("h3", { class: "subform__title", id: "new-client-title" }, "Yeni müşteri"),
-      field("Ad soyad", h("input", { class: "field__input", id: "nc-fullName", name: "fullName", autocomplete: "off" })),
+      field("Ad soyad", h("input", { class: "field__input", id: "nc-fullName", name: "fullName", value: fullName, autocomplete: "off" })),
       h("div", { class: "form__row" },
         field("Doğum tarihi (isteğe bağlı)", h("input", { class: "field__input", id: "nc-birthDate", name: "birthDate", type: "date", max: todayIso() })),
         field("Cinsiyet (isteğe bağlı)", h("select", { class: "field__input", id: "nc-gender", name: "gender" },
