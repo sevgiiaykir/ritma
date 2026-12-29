@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Ritma.Api.Assistant;
 using Ritma.Api.Auth;
 using Ritma.Api.Configuration;
 using Ritma.Api.Features;
@@ -38,6 +39,17 @@ if (google is not null)
     builder.Services.AddSingleton(_ => GoogleHttp.Create());
     builder.Services.AddSingleton<GoogleClient>();
     builder.Services.AddSingleton<GoogleCookies>();
+}
+
+// Yazarak randevu ekleme isteğe bağlıdır: anahtar yoksa kapalıdır, izin listesi boşsa uygulama başlamaz.
+var gemini = GeminiOptions.Read(builder.Configuration);
+if (gemini is not null)
+{
+    builder.Services.AddSingleton(gemini);
+    builder.Services.AddSingleton(_ => GeminiHttp.Create());
+    builder.Services.AddSingleton<IAppointmentTextParser, GeminiParser>();
+    builder.Services.AddSingleton<DailyLimit>();
+    builder.Services.AddScoped<AppointmentDraftService>();
 }
 
 if (builder.Configuration.GetConnectionString("Ritma") is { } connectionString && !string.IsNullOrWhiteSpace(connectionString))
@@ -108,6 +120,7 @@ api.MapGoogleAuth(enabled: google is not null);
 api.MapSettings();
 api.MapClients();
 api.MapAppointments();
+api.MapAppointmentDraft(enabled: gemini is not null);
 api.MapPublic();
 
 // Bilinmeyen API yolları HTML değil JSON 404 döner.

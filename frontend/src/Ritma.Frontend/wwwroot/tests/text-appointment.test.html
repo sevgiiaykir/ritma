@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Yazarak randevu testleri</title>
+  <link rel="stylesheet" href="css/unit.css">
+</head>
+<body>
+  <h1>Yazarak randevu testleri</h1>
+  <p>Bu sayfa sunucu üzerinden açılmalı: <code>http://localhost:5030/tests/text-appointment.test.html</code>. API taklit edilir.</p>
+  <ul id="results"></ul>
+  <p id="summary">Çalışıyor…</p>
+  <div id="stage"></div>
+
+  <script type="module">
+    const results = document.getElementById("results");
+    const summary = document.getElementById("summary");
+    const stage = document.getElementById("stage");
+    const tests = [];
+    const test = (name, fn) => tests.push({ name, fn });
+    const eq = (actual, expected) => {
+      const a = JSON.stringify(actual);
+      const e = JSON.stringify(expected);
+      if (a !== e) throw new Error(`beklenen ${e}, gelen ${a}`);
+    };
+    const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    // Gerçek API'ye hiçbir istek gitmez; istek bekleyen test kendi yanıtını verir.
+    const noFetch = async (path) => { throw new Error("beklenmeyen istek: " + path); };
+    window.fetch = noFetch;
+
+    let ApiError, todayIso, textAppointmentBox, openAppointmentForm;
+    try {
+      ({ ApiError } = await import("/shared/api.js"));
+      ({ todayIso } = await import("/shared/dates.js"));
+      ({ openAppointmentForm } = await import("/app/appointment-dialog.js"));
+      ({ textAppointmentBox } = await import("/app/text-appointment.js"));
+    } catch (err) {
+      summary.textContent = "0/1 geçti";
+      const li = document.createElement("li");
+      li.className = "fail";
+      li.textContent = "✗ modüller yüklenemedi: " + err.message;
+      results.append(li);
+      throw err;
+    }
+
+    const SENTENCE = "Ayşe'yi yarın 15.00'e al";
+    const ayse = { id: "c1", fullName: "Ayşe Yılmaz", phone: "+905321000001" };
+    const ayse2 = { id: "c2", fullName: "Ayşe Demir", phone: "+905321000002" };
+    const draftOf = (changes = {}) => ({
+      text: SENTENCE, clientName: "Ayşe", clients: [ayse], clientIsExact: true, date: "2027-01-05", start: "15:00", end: "15:50", warnings: [], ...changes,
+    });
+
+    // --- Kutu ---
+
+    /** Kutuyu sayfaya koyar; yanıtı test verir, çağrılar `calls` ve `forms` içinde durur. */
+    function box(post) {
+      const calls = [];
+      const forms = [];
+      const onSaved = () => {};
+      const el = textAppointmentBox({
+        onSaved,
+        post: (path, body) => { calls.push([path, body]); return post(calls.length); },
+        openForm: (options) => forms.push(options),
+      });
+      stage.replaceChildren(el);
+      const input = el.querySelector("input");
+      const button = el.querySelector("button");
+      return { el, input, button, calls, forms, onSaved, alert: () => el.querySelector("[role=alert]").textContent };
+    }
+    const deferred = () => {
+      let resolve, reject;
+      const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+      return { promise, resolve, reject };
+    };
+    const response = () => { const { text, ...rest } = draftOf(); return rest; };
+
+    test("kutuda etiketli alan, 300 sınırı, Hazırla butonu ve deneme notu var", () => {
+      const b = box(async () => response());
+      eq([b.input.labels.length, b.input.getAttribute("maxlength"), b.button.type, b.button.textContent],
+        [1, "300", "submit", "Hazırla"]);
+      const note = document.getElementById(b.input.getAttribute("aria-describedby"));
+      eq(note.textContent, "Deneme özelliği: gerçek danışan bilgisi yazmayın.");
+    });
+
+    test("boş cümlede istek gitmez, odak alana gider", async () => {
+      const b = box(async () => response());
+      b.input.value = "   ";
+      b.button.click();
+      await settle();
+      eq([b.calls.length, b.forms.length, document.activeElement === b.input], [0, 0, true]);
+    });
+
+    test("gönderince cümle API'ye gider, form cümle eklenmiş taslakla açılır", async () => {
+      const b = box(async () => response());
+      b.input.value = `  ${SENTENCE} `;
+      b.el.requestSubmit();
+      await settle();
+      eq(b.calls, [["/api/appointments/draft", { text: SENTENCE }]]);
+      eq([b.forms.length, b.forms[0].draft, b.forms[0].onSaved === b.onSaved, b.button.disabled], [1, { ...response(), text: SENTENCE }, true, false]);
+    });
+
+    test("istek sürerken ikinci gönderim yok sayılır, tek form açılır", async () => {
+      const wait = deferred();
+      const b = box(() => wait.promise);
+      b.input.value = SENTENCE;
+      // Butonun kapanmasına güvenilmez: olay doğrudan gönderilir.
+      const submit = () => b.el.dispatchEvent(new Event("submit", { cancelable: true }));
+      submit();
+      submit();
+      eq(b.button.disabled, true);
+      wait.resolve(response());
+      await settle();
+      eq([b.calls.length, b.forms.length, b.button.disabled], [1, 1, false]);
+    });
+
+    test("hata görünür, cümle silinmez, buton yeniden açılır; sonraki deneme hatayı siler", async () => {
+      const b = box(async (n) => {
+        if (n === 1) throw new ApiError(503, { title: "Şu an hazırlanamadı." });
+        return response();
+      });
+      b.input.value = SENTENCE;
+      b.button.click();
+      await settle();
+      eq([b.alert(), b.input.value, b.button.disabled, b.forms.length], ["Şu an hazırlanamadı.", SENTENCE, false, 0]);
+      b.button.click();
+      await settle();
+      eq([b.alert(), b.forms.length], ["", 1]);
+    });
+
+    test("400'de alanın kendi hata mesajı gösterilir", async () => {
+      const b = box(async () => { throw new ApiError(400, { title: "Lütfen formdaki hataları düzeltin.", errors: { text: "Randevuyu yazın." } }); });
+      b.input.value = SENTENCE;
+      b.button.click();
+      await settle();
+      eq(b.alert(), "Randevuyu yazın.");
+    });
+
+    test("butona basınca kaybolan odak geri gelir", async () => {
+      const wait = deferred();
+      const b = box(() => wait.promise);
+      b.input.value = SENTENCE;
+      b.button.focus();
+      b.button.click();
+      b.button.blur(); // tarayıcı kapanan butondan odağı kendisi alır
+      wait.reject(new ApiError(503, null));
+      await settle();
+      eq(document.activeElement === b.button, true);
+    });
+
+    test("yanıt gelmeden sekmeden çıkılırsa form açılmaz", async () => {
+      const wait = deferred();
+      const b = box(() => wait.promise);
+      b.input.value = SENTENCE;
+      b.button.click();
+      stage.replaceChildren();
+      wait.resolve(response());
+      await settle();
+      eq(b.forms.length, 0);
+    });
+
+    test("yanıt gelmeden başka bir kutu açıldıysa ikinci form açılmaz", async () => {
+      const wait = deferred();
+      const b = box(() => wait.promise);
+      b.input.value = SENTENCE;
+      b.button.click();
+      openAppointmentForm({});
+      wait.resolve(response());
+      await settle();
+      eq([b.forms.length, b.input.value], [0, SENTENCE]);
+    });
+
+    // --- Form ---
+
+    async function form(options) {
+      openAppointmentForm(options);
+      await settle(5);
+      const dialog = document.querySelector("dialog");
+      const q = (sel) => dialog.querySelector(sel);
+      return {
+        dialog,
+        q,
+        search: () => q("#appt-client-search"),
+        options: () => [...dialog.querySelectorAll(".client-picker__option")],
+        selected: () => q(".client-picker__selected > span")?.textContent ?? null,
+        warnings: () => [...dialog.querySelectorAll(".draft__warnings li")].map((li) => li.textContent),
+        times: () => ["date", "start", "end"].map((name) => q(`#appt-${name}`).value),
+        change: (name, value) => {
+          const el = q(`#appt-${name}`);
+          el.value = value;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        },
+      };
+    }
+
+    test("tek müşteri: form dolu açılır, cümle ve uyarı üstte, odak başlangıçta", async () => {
+      const f = await form({ draft: draftOf({ warnings: ["Bu tarih ve saat geçmişte."] }) });
+      eq([f.selected(), f.times()], ["Ayşe Yılmaz · 0532 100 00 01", ["2027-01-05", "15:00", "15:50"]]);
+      eq([f.q(".draft__text").textContent.includes(SENTENCE), f.warnings()], [true, ["Bu tarih ve saat geçmişte."]]);
+      const before = f.q(".draft").compareDocumentPosition(f.q("#appt-date")) & Node.DOCUMENT_POSITION_FOLLOWING;
+      eq([before > 0, document.activeElement.id], [true, "appt-start"]);
+    });
+
+    test("seçili müşterinin altında 'null' yazısı çıkmaz", async () => {
+      const f = await form({ draft: draftOf() });
+      eq(f.dialog.textContent.includes("null"), false);
+    });
+
+    test("uyarı yoksa boş uyarı kutusu çıkmaz", async () => {
+      const f = await form({ draft: draftOf() });
+      eq(f.q(".draft__warnings"), null);
+    });
+
+    test("çok müşteri: eşleşenler hemen listelenir, tıklanan seçilir, uyarı kalır", async () => {
+      const f = await form({ draft: draftOf({ clients: [ayse, ayse2], warnings: ["Birden çok müşteri eşleşti, birini seçin."] }) });
+      eq([f.selected(), f.search().value, document.activeElement === f.search()], [null, "Ayşe", true]);
+      eq(f.options().map((o) => o.textContent), ["Ayşe Yılmaz · 0532 100 00 01", "Ayşe Demir · 0532 100 00 02"]);
+      f.options()[1].click();
+      eq([f.selected(), f.warnings().length], ["Ayşe Demir · 0532 100 00 02", 1]);
+    });
+
+    test("tek benzer müşteri seçili gelmez: ad aramada durur, müşteri listelenir, odak aramada", async () => {
+      const warning = "“Ayşe” adlı müşteri bulunamadı, benzer adlar listelendi.";
+      const aysegul = { ...ayse, fullName: "Ayşegül Kaya" };
+      const f = await form({ draft: draftOf({ clients: [aysegul], clientIsExact: false, warnings: [warning] }) });
+      eq([f.selected(), f.search()?.value, document.activeElement === f.search()], [null, "Ayşe", true]);
+      eq([f.options().map((o) => o.textContent), f.warnings()], [["Ayşegül Kaya · 0532 100 00 01"], [warning]]);
+      f.options()[0].click();
+      eq(f.selected(), "Ayşegül Kaya · 0532 100 00 01");
+    });
+
+    test("benzer müşteri seçilmeden kaydetmeye basınca istek gitmez", async () => {
+      const f = await form({ draft: draftOf({ clients: [ayse], clientIsExact: false }) });
+      const paths = [];
+      window.fetch = async (path) => { paths.push(path); return new Response("{}"); };
+      f.q("button[type=submit]").click();
+      await settle(5);
+      eq([paths, f.dialog.isConnected], [[], true]);
+    });
+
+    test("Değiştir, taslaktan sonra boş aramaya döner", async () => {
+      const f = await form({ draft: draftOf({ clients: [ayse, ayse2] }) });
+      f.options()[0].click();
+      f.q(".client-picker__selected button").click();
+      eq([f.search().value, f.options().length], ["", 0]);
+    });
+
+    test("listelenen eşleşmelerden sonra arama eskisi gibi çalışır", async () => {
+      const f = await form({ draft: draftOf({ clients: [ayse, ayse2] }) });
+      const paths = [];
+      window.fetch = async (path) => { paths.push(path); return new Response(JSON.stringify([{ id: "c3", fullName: "Can Ak", phone: "+905321000003" }])); };
+      f.search().value = "Can";
+      f.search().dispatchEvent(new Event("input", { bubbles: true }));
+      await settle(350);
+      eq([paths, f.options().map((o) => o.textContent)], [["/api/clients?query=Can"], ["Can Ak · 0532 100 00 03"]]);
+    });
+
+    // --- Müşteri seçince odak (bütün randevu formlarında) ---
+
+    const button = (f, label) => [...f.dialog.querySelectorAll("button")].find((b) => b.textContent === label);
+    const focusOnChange = (f) => document.activeElement === button(f, "Değiştir");
+
+    test("listeden müşteri seçince odak Değiştir butonuna gider", async () => {
+      const f = await form({});
+      window.fetch = async () => new Response(JSON.stringify([ayse]));
+      f.search().value = "Ayşe";
+      f.search().dispatchEvent(new Event("input", { bubbles: true }));
+      await settle(350);
+      f.options()[0].focus();
+      f.options()[0].click();
+      eq([f.selected(), focusOnChange(f)], ["Ayşe Yılmaz · 0532 100 00 01", true]);
+    });
+
+    test("yeni müşteri kaydedilince odak Değiştir butonuna gider", async () => {
+      const f = await form({});
+      button(f, "+ Yeni müşteri").click();
+      await settle(5);
+      window.fetch = async () => new Response(JSON.stringify(ayse), { status: 201 });
+      button(f, "Müşteriyi kaydet").focus();
+      button(f, "Müşteriyi kaydet").click();
+      await settle(5);
+      eq([f.selected(), focusOnChange(f)], ["Ayşe Yılmaz · 0532 100 00 01", true]);
+    });
+
+    test("Bu müşteriyi seç deyince odak Değiştir butonuna gider", async () => {
+      const f = await form({});
+      button(f, "+ Yeni müşteri").click();
+      await settle(5);
+      window.fetch = async (path) => path === "/api/clients"
+        ? new Response(JSON.stringify({ title: "Bu müşteri zaten kayıtlı.", status: 409, detail: { existingClientId: "c1" } }), { status: 409 })
+        : new Response(JSON.stringify({ client: ayse }));
+      button(f, "Müşteriyi kaydet").click();
+      await settle(5);
+      button(f, "Bu müşteriyi seç").focus();
+      button(f, "Bu müşteriyi seç").click();
+      await settle(5);
+      eq([f.selected(), focusOnChange(f)], ["Ayşe Yılmaz · 0532 100 00 01", true]);
+    });
+
+    test("düzenleme formu açılınca odak eskisi gibi başlangıçtadır", async () => {
+      const f = await form({
+        appointment: { id: "a1", clientId: "c1", clientName: "Ayşe Yılmaz", start: "2027-01-05T15:00:00+03:00", end: "2027-01-05T15:50:00+03:00" },
+      });
+      eq([f.selected(), document.activeElement.id], ["Ayşe Yılmaz", "appt-start"]);
+    });
+
+    test("müşteri yok: ad arama kutusunda durur, odak aramada", async () => {
+      const f = await form({ draft: draftOf({ clients: [], clientIsExact: false }) });
+      eq([f.search().value, f.options().length, document.activeElement === f.search()], ["Ayşe", 0, true]);
+    });
+
+    test("ad da yoksa arama kutusu boştur", async () => {
+      const f = await form({ draft: draftOf({ clientName: null, clients: [], clientIsExact: false }) });
+      eq(f.search().value, "");
+    });
+
+    test("tarih ve saat yoksa alanlar boştur; başlangıç girilince bitiş dolar", async () => {
+      const f = await form({ draft: draftOf({ date: null, start: null, end: null }) });
+      eq(f.times(), ["", "", ""]);
+      f.change("start", "10:00");
+      eq(f.times(), ["", "10:00", "10:50"]);
+    });
+
+    for (const [name, value] of [["date", "2027-01-06"], ["start", "16:00"], ["end", "16:30"]]) {
+      test(`${name} değişince uyarılar kaybolur, cümle kalır`, async () => {
+        const f = await form({ draft: draftOf({ warnings: ["Bir uyarı.", "İkinci uyarı."] }) });
+        eq(f.warnings().length, 2);
+        f.change(name, value);
+        eq([f.q(".draft__warnings"), f.q(".draft__text").textContent.includes(SENTENCE)], [null, true]);
+      });
+    }
+
+    test("kayıt yalnızca Randevu ekle'ye basınca, mevcut uçla yapılır", async () => {
+      let saved = 0;
+      const requests = [];
+      const f = await form({ draft: draftOf(), onSaved: () => saved++ });
+      window.fetch = async (path, init) => { requests.push([init.method, path, JSON.parse(init.body)]); return new Response("{}"); };
+      eq(requests.length, 0);
+      f.q("button[type=submit]").click();
+      await settle(5);
+      eq(requests, [["POST", "/api/appointments", { clientId: "c1", start: "2027-01-05T15:00:00+03:00", end: "2027-01-05T15:50:00+03:00" }]]);
+      eq([saved, document.querySelector("dialog")], [1, null]);
+    });
+
+    test("taslaksız form eskisi gibidir: bugün, 09:00, boş arama", async () => {
+      const f = await form({});
+      eq([f.times(), f.search().value, f.options().length, f.q(".draft"), document.activeElement === f.search()],
+        [[todayIso(), "09:00", "09:50"], "", 0, null, true]);
+    });
+
+    test("cümle, uyarı ve adlar metin olarak eklenir, HTML sayılmaz", async () => {
+      const evil = "<img src=x>";
+      const many = await form({
+        draft: draftOf({ text: evil, clientName: evil, clients: [{ ...ayse, fullName: evil }, ayse2], warnings: [evil] }),
+      });
+      eq([many.q("img"), many.warnings(), many.search().value], [null, [evil], evil]);
+      many.options()[0].click();
+      eq([many.q("img"), many.selected().startsWith(evil)], [null, true]);
+    });
+
+    let passed = 0;
+    for (const { name, fn } of tests) {
+      const li = document.createElement("li");
+      try {
+        await fn();
+        passed++;
+        li.className = "pass";
+        li.textContent = "✓ " + name;
+      } catch (err) {
+        li.className = "fail";
+        li.textContent = "✗ " + name + ": " + err.message;
+      }
+      results.append(li);
+      window.fetch = noFetch;
+      document.querySelectorAll("dialog").forEach((dialog) => dialog.remove());
+      stage.replaceChildren();
+    }
+    summary.textContent = `${passed}/${tests.length} geçti`;
+  </script>
+</body>
+</html>

@@ -62,6 +62,36 @@ public class ConfigurationTests
         Assert.Contains("ForwardedHeaders:KnownProxies", error.ToString());
     }
 
+    // Anahtar varken izin listesi boşsa özellik yanlışlıkla herkese açılmasın diye uygulama başlamaz.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" , ,")]
+    public void GeminiKey_WithoutAllowedEmails_DoesNotStart(string? emails) =>
+        AssertGeminiStops("gizli-anahtar", emails, "'Gemini:AllowedEmails'");
+
+    // Başlığa yazılamayan anahtar .NET'in hata mesajında görünürdü; değer açılışta, yazılmadan reddedilir.
+    [Theory]
+    [InlineData("gizli-anahtar\r\nx: y")]
+    [InlineData("gizli-anahtar ek")]
+    [InlineData("gizli-anahtarı")]
+    public void GeminiKey_WithIllegalCharacters_DoesNotStart(string key) =>
+        AssertGeminiStops(key, "ayse@test.tr", "'Gemini:ApiKey'");
+
+    private static void AssertGeminiStops(string key, string? emails, string expected)
+    {
+        using var root = new RitmaFactory();
+        using var factory = root.WithWebHostBuilder(b => b
+            .UseSetting("Gemini:ApiKey", key)
+            .UseSetting("Gemini:AllowedEmails", emails));
+
+        var error = Record.Exception(() => factory.CreateClient());
+
+        Assert.NotNull(error);
+        Assert.Contains(expected, error.ToString());
+        Assert.DoesNotContain("gizli", error.ToString());
+    }
+
     private static IConfiguration Config(string? value) =>
         new ConfigurationBuilder().AddInMemoryCollection([new(Key, value)]).Build();
 

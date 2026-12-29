@@ -1,7 +1,7 @@
 // Randevu ayrıntısı ve randevu ekle/düzenle iletişim kutuları.
 // Bugün, Takvim ve Müşteri ayrıntısı aynı fonksiyonları kullanır.
 import { apiGet, apiPost, apiPut, ApiError } from "/shared/api.js";
-import { h, clear, showFieldErrors } from "/shared/dom.js";
+import { h, clear, fill, showFieldErrors } from "/shared/dom.js";
 import { isoDateOf, timeOf, todayIso, toApiDateTime } from "/shared/dates.js";
 import { formatDayTitle, formatPhone, formatTimeRange, statusLabel, GENDER_OPTIONS } from "/shared/format.js";
 import { sessionLength } from "./session.js";
@@ -109,16 +109,27 @@ export const sharedPhoneNote = () =>
 
 const input =(name, attrs = {}) => h("input", { class: "field__input", id: `appt-${name}`, name, ...attrs });
 
-/** Müşteri arama ve satır içi yeni müşteri formu. Seçilen müşteri getSelected() ile okunur. */
-function clientPicker(initial) {
+/**
+ * Müşteri arama ve satır içi yeni müşteri formu. Seçilen müşteri getSelected() ile okunur.
+ * suggestion ({ query, clients }): aramada hazır duran ad ve eşleşenler; bir müşteri seçilince unutulur.
+ */
+function clientPicker(initial, suggestion = null) {
   let selected = initial ?? null;
   let timer;
   const root = h("div", { class: "field" });
 
+  /** Yalnızca kullanıcının seçimi: basılan buton silindiği için odak "Değiştir"e verilir. */
+  const select = (client) => {
+    selected = client;
+    suggestion = null;
+    render();
+    root.querySelector(".client-picker__selected button").focus();
+  };
+
   const render = () => {
     clear(root);
     if (selected) {
-      root.append(
+      fill(root,
         h("span", { class: "field__label" }, "Müşteri"),
         h("div", { class: "client-picker__selected" },
           h("span", {}, selected.fullName, selected.phone ? h("span", { class: "muted" }, ` · ${formatPhone(selected.phone)}`) : null),
@@ -130,6 +141,11 @@ function clientPicker(initial) {
     }
 
     const results = h("ul", { class: "client-picker__results", "aria-live": "polite" });
+    const showOptions = (list) => fill(results, list.map((c) => h("li", {}, h("button", {
+      class: "client-picker__option",
+      type: "button",
+      onclick: () => select(c),
+    }, `${c.fullName} · ${formatPhone(c.phone)}`))));
     const search = h("input", {
       class: "field__input",
       id: "appt-client-search",
@@ -137,6 +153,7 @@ function clientPicker(initial) {
       type: "search",
       autocomplete: "off",
       placeholder: "Ad ya da telefon yazın",
+      value: suggestion?.query ?? "",
       oninput: () => {
         clearTimeout(timer);
         const q = search.value.trim();
@@ -146,21 +163,15 @@ function clientPicker(initial) {
         }
         timer = setTimeout(async () => {
           const list = await apiGet(`/api/clients?query=${encodeURIComponent(q)}`).catch(() => []);
-          clear(results);
+          showOptions(list);
           if (list.length === 0) {
             results.append(h("li", { class: "muted" }, "Eşleşen müşteri yok."));
-          }
-          for (const c of list) {
-            results.append(h("li", {}, h("button", {
-              class: "client-picker__option",
-              type: "button",
-              onclick: () => { selected = c; render(); },
-            }, `${c.fullName} · ${formatPhone(c.phone)}`)));
           }
         }, 250);
       },
     });
 
+    showOptions(suggestion?.clients ?? []);
     root.append(
       h("label", { class: "field__label", for: search.id }, "Müşteri ara"),
       search,
@@ -194,8 +205,7 @@ function clientPicker(initial) {
             const body = Object.fromEntries([...sub.querySelectorAll("[name]")].map((el) => [el.name, el.value]));
             message.textContent = "";
             try {
-              selected = await apiPost("/api/clients", body);
-              render();
+              select(await apiPost("/api/clients", body));
             } catch (err) {
               showError(message, err);
               showFieldErrors(sub, err.errors);
@@ -205,8 +215,7 @@ function clientPicker(initial) {
                   class: "button button--ghost button--small",
                   type: "button",
                   onclick: async () => {
-                    selected = (await apiGet(`/api/clients/${existingId}`)).client;
-                    render();
+                    select((await apiGet(`/api/clients/${existingId}`)).client);
                   },
                 }, "Bu müşteriyi seç"));
               }
@@ -223,22 +232,39 @@ function clientPicker(initial) {
   return { element: root, getSelected: () => selected };
 }
 
+/** Yazılan cümle ve uyarılar. Uyarılar cümledeki tarih ve saate aittir; bunlar değişince silinir. */
+function draftNote({ text, warnings }) {
+  const list = warnings.length > 0
+    ? h("ul", { class: "message draft__warnings" }, warnings.map((warning) => h("li", {}, warning)))
+    : null;
+  const element = h("div", { class: "draft", id: "appt-draft" },
+    h("p", { class: "draft__text" }, h("span", { class: "muted" }, "Yazdığınız: "), text),
+    list,
+  );
+  return { element, clearWarnings: () => list?.remove() };
+}
+
 /**
  * Randevu ekle ya da düzenle. Takvimden açıldıysa date/start dolu gelir.
  * appointment verilirse düzenleme modudur.
+ * draft (yazılan cümleden hazırlanan taslak) verilirse bulunamayan alanlar boş kalır, varsayılan yazılmaz;
+ * müşteri yalnızca adı tam eşleşen tek kişiyse seçili gelir, benzer adlar seçenek olarak listelenir.
  */
-export function openAppointmentForm({ date, start, end, appointment, onSaved } = {}) {
+export function openAppointmentForm({ date, start, end, appointment, draft, onSaved } = {}) {
   const editing = Boolean(appointment);
   const startTime = appointment ? timeOf(appointment.start) : start ?? "09:00";
-  const values = {
+  const values = draft ? { date: draft.date ?? "", start: draft.start ?? "", end: draft.end ?? "" } : {
     date: appointment ? isoDateOf(appointment.start) : date ?? todayIso(),
     start: startTime,
     end: appointment ? timeOf(appointment.end) : end ?? addMinutes(startTime, sessionLength()),
   };
-  const initialClient = appointment ? { id: appointment.clientId, fullName: appointment.clientName } : null;
+  const draftClients = draft?.clients ?? [];
+  const initialClient = appointment
+    ? { id: appointment.clientId, fullName: appointment.clientName }
+    : draft?.clientIsExact && draftClients.length === 1 ? draftClients[0] : null;
 
   openDialog(editing ? "Randevuyu düzenle" : "Randevu ekle", (dialog, close) => {
-    const picker = clientPicker(initialClient);
+    const picker = clientPicker(initialClient, draft && !initialClient ? { query: draft.clientName, clients: draftClients } : null);
     const message = errorBox();
     const dateInput = input("date", { type: "date", value: values.date, required: true });
     const startInput = input("start", { type: "time", step: 300, value: values.start, required: true });
@@ -302,7 +328,13 @@ export function openAppointmentForm({ date, start, end, appointment, onSaved } =
       ),
     );
 
+    if (draft) {
+      const note = draftNote(draft);
+      for (const el of [dateInput, startInput, endInput]) el.addEventListener("input", note.clearWarnings);
+      dialog.setAttribute("aria-describedby", note.element.id);
+      dialog.append(note.element);
+    }
     dialog.append(form);
-    setTimeout(() => (editing ? startInput : dialog.querySelector("#appt-client-search"))?.focus());
+    setTimeout(() => (editing || (draft && picker.getSelected()) ? startInput : dialog.querySelector("#appt-client-search"))?.focus());
   });
 }

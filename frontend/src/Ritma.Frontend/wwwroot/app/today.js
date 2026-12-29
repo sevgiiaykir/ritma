@@ -4,6 +4,8 @@ import { h } from "/shared/dom.js";
 import { isoDateOf, sortAppointmentsByStart, todayIso, weekRangeOf } from "/shared/dates.js";
 import { formatShortDay, formatTimeRange, statusLabel } from "/shared/format.js";
 import { openAppointmentDetail, openAppointmentForm } from "./appointment-dialog.js";
+import { session } from "./session.js";
+import { textAppointmentBox } from "./text-appointment.js";
 
 /** Randevu satırları; Randevular ve müşteri ayrıntısı kullanır. */
 export function agendaList(appointments, { onChange, showDate = null, sort = "desc" } = {}) {
@@ -51,6 +53,8 @@ export async function render(container) {
       h("h1", { class: "panel__title" }, "Randevular"),
       h("button", { class: "button", type: "button", onclick: () => openAppointmentForm({ date: today, onSaved: rerender }) }, "Randevu ekle"),
     ),
+    // İzinli hesaplarda görünür; append() null yazdığı için yoksa hiç verilmez.
+    ...(session.me.textAppointments ? [textAppointmentBox({ onSaved: rerender })] : []),
     list.length === 0
       ? h("p", { class: "panel__empty" }, "Bu hafta için randevu yok.")
       : agendaList(list, { onChange: rerender, showDate: withDate, sort: "desc" }),
